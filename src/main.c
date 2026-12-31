@@ -126,7 +126,7 @@ static void protect_inputs(const char *output, char **objects, size_t count) {
 int main(int argc, char **argv) {
   char **objects = NULL;
   if (argc == 2 && !strcmp(argv[1], "--version")) {
-    puts("Z Compiler 0.7.1\nTarget: x86_64-linux");
+    puts("Z Compiler 0.8.0\nTarget: x86_64-linux");
     return 0;
   }
   if (argc == 2 && !strcmp(argv[1], "--help")) {

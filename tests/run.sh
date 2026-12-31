@@ -30,7 +30,7 @@ reject() {
     grep -F '^' err >/dev/null
     passed "reject $2"
 }
-test "$("$zc" --version)" = 'Z Compiler 0.7.1
+test "$("$zc" --version)" = 'Z Compiler 0.8.0
 Target: x86_64-linux'
 "$zc" --help > help
 grep -q 'zc build' help

@@ -1,4 +1,4 @@
-# Z 0.7.1
+# Z 0.8.0
 
 <img src="assets/z-logo.png" alt="Official Z Programming Language logo" width="160">
 
@@ -48,6 +48,15 @@ printf 'Z' | ./zc run examples/hex.z
 
 `run` compiles a temporary executable, forwards arguments following `--` and returns the program's exit status. It uses the native object writer and GNU LD. Build with `-O0` to inspect IR without constant folding.
 
+## Boot the example console
+
+```sh
+make boot-image
+make boot-run
+```
+
+The image starts a BIOS-based x86-64 console over the QEMU serial terminal. Type `help` for commands and `halt` to end the session.
+
 ## Development
 
 ```sh
@@ -61,7 +70,7 @@ The last command stages a local copy under `build/stage/usr/bin`. The default in
 
 ## Scope and references
 
-Imports combine source modules in one compilation with a shared namespace. A freestanding target emits objects for custom startup code. Floating point and a bootable example are future milestones. The language and ABI may change.
+Imports combine source modules in one compilation with a shared namespace. The freestanding target emits objects for custom startup code. The bootable example runs a text console over serial in QEMU. Floating point remains a future milestone. The language and ABI may change.
 
 - [Language specification and limits](docs/language.md)
 - [Calling C functions](docs/interop.md)
@@ -69,6 +78,7 @@ Imports combine source modules in one compilation with a shared namespace. A fre
 - [Standard library](std/README.md)
 - [Pointers, arrays and structures](docs/memory.md)
 - [ELF object files and manual linking](docs/objects.md)
+- [Bare-metal console and QEMU](docs/bare-metal.md)
 - [Compiler and runtime architecture](docs/architecture.md)
 - [Contributing and sanitizer tests](CONTRIBUTING.md)
 - [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md)

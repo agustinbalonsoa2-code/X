@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- Added a BIOS-bootable x86-64 image with a serial console written in Z.
+- Added help, version, echo, clear and halt commands, plus basic line editing.
+- Added QEMU tests that boot the image, issue commands and verify shutdown.
+
 ## 0.7.1
 
 - Added the x86_64-none freestanding object target.

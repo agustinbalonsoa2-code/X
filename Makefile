@@ -23,3 +23,27 @@ clean:
 install: zc
 	install -Dm755 zc "$(DESTDIR)$(PREFIX)/bin/zc"
 .PHONY: test clean install
+
+QEMU ?= qemu-system-x86_64
+BOOT_SOURCE = examples/bare-metal
+build/console-start.o: $(BOOT_SOURCE)/start.asm
+	mkdir -p build
+	nasm -f elf64 -o $@ $<
+build/console-kernel.o: $(BOOT_SOURCE)/kernel.z zc
+	./zc object $< --target=x86_64-none -o $@
+build/console.elf: build/console-start.o build/console-kernel.o $(BOOT_SOURCE)/kernel.ld
+	ld -m elf_x86_64 -T $(BOOT_SOURCE)/kernel.ld -o $@ build/console-start.o build/console-kernel.o
+build/console.bin: build/console.elf
+	objcopy -O binary $< $@
+build/z-console.img: build/console.bin $(BOOT_SOURCE)/boot.asm scripts/boot-image.sh
+	sh scripts/boot-image.sh build/console.bin $(BOOT_SOURCE)/boot.asm $@
+boot-image: build/z-console.img
+boot-run: boot-image
+	@disk=$$(mktemp build/console-run.XXXXXX); test -n "$$disk" || exit 1; \
+	trap 'rm -f "$$disk"' EXIT; \
+	cp build/z-console.img "$$disk" || exit 1; \
+	"$(QEMU)" -machine pc -m 32M -display none -monitor none -nic none -serial stdio -no-reboot -drive "file=$$disk,format=raw,if=ide" -device isa-debug-exit,iobase=0xf4,iosize=4; \
+	status=$$?; test "$$status" -eq 0 || test "$$status" -eq 33
+boot-test: boot-image
+	python3 tests/boot.py "$(QEMU)" build/z-console.img
+.PHONY: boot-image boot-run boot-test
