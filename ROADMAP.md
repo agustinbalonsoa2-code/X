@@ -1,6 +1,6 @@
 # Z roadmap
 
-These milestones are tentative. Versions 0.1.0 through 0.6.2 are implemented.
+These milestones are tentative. Versions 0.1.0 through 0.7.0 are implemented.
 
 | Version | Goal |
 | --- | --- |

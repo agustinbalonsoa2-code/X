@@ -294,7 +294,7 @@ static void check_foreign_type(Type type, Token *at) {
   if (type == STR || aggregate(type))
     error(at, 1, "foreign signatures require scalar C-compatible types");
 }
-void analyze(Node *program) {
+void analyze(Node *program, bool require_entry) {
   env = NULL;
   Node *entry = NULL;
   for (Node *n = program; n; n = n->next) {
@@ -318,8 +318,9 @@ void analyze(Node *program) {
       check(n->a, n->type);
     }
   }
-  if (!entry || entry->kind != FUNC || entry->type != I32 || entry->a ||
-      entry->external)
+  if ((!entry && require_entry) ||
+      (entry && (entry->kind != FUNC || entry->type != I32 || entry->a ||
+                 entry->external)))
     error(entry ? entry->tok : program->tok, 5, "expected func main(): i32");
   Symbol *globals = env;
   for (Node *fn = program; fn; fn = fn->next)

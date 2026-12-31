@@ -11,7 +11,7 @@ cc -std=c17 -ffreestanding -fno-stack-protector -c examples/interop/math.c -o bu
 ./build/interop
 ```
 
-This example prints 42 followed by -9. The C compiler compiles the C source only. Z uses its NASM backend and GNU LD links the objects into a static executable. Supply C objects whose dependencies can all be resolved during static linking. `zc check` validates the Z declarations and calls. Symbol resolution happens during the build.
+This example prints 42 followed by -9. The C compiler compiles the C source only. Z writes its own ELF object, and GNU LD links the objects into a static executable. Supply C objects whose dependencies can all be resolved during static linking. `zc check` validates the Z declarations and calls. Symbol resolution happens during the build.
 
 | Z type | C type on x86-64 Linux |
 | --- | --- |

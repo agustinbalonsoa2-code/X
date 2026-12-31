@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- Added direct x86-64 instruction encoding and relocatable ELF64 object generation.
+- Made the native backend the default for `build` and `run`, with NASM available as a build option.
+- Added `zc object` for relocatable objects and `zc runtime` for manual linking.
+- Verified ELF relocations, builds without an assembler on PATH, separately linked objects and equivalence with the NASM backend.
+
 ## 0.6.2
 
 - Added typed half-open range loops with an immutable counter.

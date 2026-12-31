@@ -1,4 +1,4 @@
-# Z 0.6.2
+# Z 0.7.0
 
 <img src="assets/z-logo.png" alt="Official Z Programming Language logo" width="160">
 
@@ -8,7 +8,7 @@ Z is independent of C^ and Tarnix Linux. Support for the independent Tarnix OS k
 
 ## Build and run
 
-On x86-64 Arch Linux, use a C17 compiler (GCC or Clang), GNU Make, awk, NASM and GNU binutils. The test suite also uses a POSIX shell, grep, cmp and coreutils. The C compiler builds `zc`. Z code goes through Z's own backend, NASM and LD.
+On x86-64 Arch Linux, use a C17 compiler (GCC or Clang), GNU Make, awk, NASM and GNU binutils. The test suite also uses a POSIX shell, grep, cmp and coreutils. The C compiler builds `zc` and NASM assembles its bundled runtime. The installed compiler writes Z objects directly and uses GNU LD to link executables.
 
 ```sh
 make
@@ -34,7 +34,7 @@ cat build/count.ir
 readelf -h -l -d build/count
 ```
 
-`check` stops after semantic analysis. `build` writes the executable next to the input by removing its final `.z` extension. Use `-o` to choose another path. The optional flags also save `OUTPUT.ir` and `OUTPUT.asm`. Output files at those paths are replaced. The destination directory must exist. Run `./zc --help` for usage.
+`check` stops after semantic analysis. `build` writes the executable next to the input by removing its final `.z` extension. Use `-o` to choose another path. The optional flags also save `OUTPUT.ir` and a NASM listing at `OUTPUT.asm`. Use `--backend=nasm` to assemble that listing during the build. Output files at those paths are replaced. The destination directory must exist. Run `./zc --help` for usage.
 
 ## Command-line programs
 
@@ -46,7 +46,7 @@ printf 'Z' | ./zc run examples/hex.z
 ./zc run examples/copy-file.z -- README.md build/readme-copy.md
 ```
 
-`run` compiles a temporary executable, forwards arguments following `--` and returns the program's exit status. It uses NASM and LD just like `build`. Build with `-O0` to inspect IR without constant folding.
+`run` compiles a temporary executable, forwards arguments following `--` and returns the program's exit status. It uses the native object writer and GNU LD. Build with `-O0` to inspect IR without constant folding.
 
 ## Development
 
@@ -57,7 +57,7 @@ make
 make install DESTDIR="$PWD/build/stage" PREFIX=/usr
 ```
 
-The last command stages a local copy under `build/stage/usr/bin`. The default install prefix is `/usr/local`. The runtime is embedded as assembly in the compiler. Keep NASM and LD on PATH for builds. Cleaning removes `build/` and `zc`. Executables written elsewhere remain in place.
+The last command stages a local copy under `build/stage/usr/bin`. The default install prefix is `/usr/local`. The compiler embeds the Linux runtime object. Building a Z executable requires LD. NASM is also required when using the optional NASM backend. Cleaning removes `build/` and `zc`. Executables written elsewhere remain in place.
 
 ## Scope and references
 
@@ -68,6 +68,7 @@ Imports combine source modules in one compilation with a shared namespace. Float
 - [Command-line programs and I/O](docs/cli-programs.md)
 - [Standard library](std/README.md)
 - [Pointers, arrays and structures](docs/memory.md)
+- [ELF object files and manual linking](docs/objects.md)
 - [Compiler and runtime architecture](docs/architecture.md)
 - [Contributing and sanitizer tests](CONTRIBUTING.md)
 - [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md)

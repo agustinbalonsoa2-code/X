@@ -1,6 +1,31 @@
 bits 64
 default rel
 global _start
+%ifdef Z_RUNTIME_OBJECT
+extern z_main
+global __zrt_rt_exit
+global __zrt_rt_bool
+global __zrt_rt_str
+global __zrt_rt_char
+global __zrt_rt_unsigned
+global __zrt_rt_signed
+global __zrt_signed_div
+global __zrt_rt_bounds
+global __zrt_write
+global __zrt_write_error
+global __zrt_read_byte
+global __zrt_read_file_byte
+global __zrt_put_byte
+global __zrt_str_len
+global __zrt_str_byte
+global __zrt_argc
+global __zrt_arg
+global __zrt_open_read
+global __zrt_create_file
+global __zrt_close_file
+global __zrt_read_block
+global __zrt_write_block
+%endif
 section .rodata
 __zrt_newline: db 10
 __zrt_yes: dq 4
@@ -326,3 +351,6 @@ __zrt_transfer:
 .failed:
     mov rax, -1
     ret
+
+section .note.GNU-stack noalloc noexec nowrite progbits
+section .text

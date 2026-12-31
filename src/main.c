@@ -8,6 +8,9 @@ static const char usage[] =
     "       zc check FILE.z\n"
     "       zc run FILE.z [-- ARG ...]\n"
     "       zc build FILE.z [-o OUTPUT] [--emit-asm] [--emit-ir] [-O0]\n"
+    "       zc object FILE.z [-o OUTPUT.o] [--emit-ir] [-O0]\n"
+    "       zc runtime -o OUTPUT.o\n"
+    "       Build with --backend=nasm to select the assembly backend.\n"
     "       Link C objects with repeatable --link-object FILE.o options.\n"
     "Build writes an executable beside the source by default.\n"
     "Emission flags also save OUTPUT.asm and OUTPUT.ir.\n";
@@ -45,11 +48,19 @@ static void run_tool(char **args) {
     exit(1);
   }
 }
-static char *tmp[4];
+enum {
+  ASM_FILE,
+  OBJECT_FILE,
+  EXECUTABLE_FILE,
+  IR_FILE,
+  RUNTIME_FILE,
+  TEMP_COUNT
+};
+static char *tmp[TEMP_COUNT];
 static char run_dir[] = "/tmp/zc-run.XXXXXX";
 static bool have_run_dir;
 static void cleanup(void) {
-  for (int j = 0; j < 4; j++)
+  for (int j = 0; j < TEMP_COUNT; j++)
     if (tmp[j]) {
       unlink(tmp[j]);
       free(tmp[j]);
@@ -67,14 +78,26 @@ static char *temporary(const char *base, int index) {
     fail(name);
   return name;
 }
-static void write_file(const char *path, Inst *ir, bool assembly) {
-  FILE *f = fopen(path, "w");
+static void write_file(const char *path, Inst *ir, int kind) {
+  FILE *f = fopen(path, "wb");
   if (!f)
     fail(path);
-  if (assembly)
+  switch (kind) {
+  case ASM_FILE:
     generate(f, ir);
-  else
+    break;
+  case OBJECT_FILE:
+    generate_object(f, ir);
+    break;
+  case IR_FILE:
     dump_ir(f, ir);
+    break;
+  case RUNTIME_FILE:
+    write_runtime_object(f);
+    break;
+  default:
+    abort();
+  }
   if (ferror(f) || fclose(f))
     fail(path);
 }
@@ -102,21 +125,30 @@ static void protect_inputs(const char *output, char **objects, size_t count) {
 int main(int argc, char **argv) {
   char **objects = NULL;
   if (argc == 2 && !strcmp(argv[1], "--version")) {
-    puts("Z Compiler 0.6.2\nTarget: x86_64-linux");
+    puts("Z Compiler 0.7.0\nTarget: x86_64-linux");
     return 0;
   }
   if (argc == 2 && !strcmp(argv[1], "--help")) {
     fputs(usage, stdout);
     return 0;
   }
+  if (argc == 4 && !strcmp(argv[1], "runtime") && !strcmp(argv[2], "-o")) {
+    if (!*argv[3] || argv[3][strlen(argv[3]) - 1] == '/')
+      goto invalid;
+    atexit(cleanup);
+    write_file(temporary(argv[3], RUNTIME_FILE), NULL, RUNTIME_FILE);
+    publish(RUNTIME_FILE, argv[3]);
+    return 0;
+  }
   if (argc < 3)
     goto invalid;
   bool check = !strcmp(argv[1], "check");
   bool execute = !strcmp(argv[1], "run");
-  bool assembly = false, ir_dump = false;
+  bool object_only = !strcmp(argv[1], "object");
+  bool assembly = false, ir_dump = false, nasm = false;
   if (check     ? argc != 3
       : execute ? argc > 3 && strcmp(argv[3], "--")
-                : strcmp(argv[1], "build"))
+                : !object_only && strcmp(argv[1], "build"))
     goto invalid;
   char *src = argv[2], *out = NULL;
   size_t len = strlen(src);
@@ -130,11 +162,14 @@ int main(int argc, char **argv) {
   for (int j = 3; !execute && j < argc; j++) {
     if (!strcmp(argv[j], "-O0"))
       optimized = false;
-    else if (!strcmp(argv[j], "--emit-asm"))
+    else if (!object_only && !strcmp(argv[j], "--backend=nasm"))
+      nasm = true;
+    else if (!object_only && !strcmp(argv[j], "--emit-asm"))
       assembly = true;
     else if (!strcmp(argv[j], "--emit-ir"))
       ir_dump = true;
-    else if (!strcmp(argv[j], "--link-object") && j + 1 < argc) {
+    else if (!object_only && !strcmp(argv[j], "--link-object") &&
+             j + 1 < argc) {
       char *input = argv[++j];
       size_t length = strlen(input);
       if (length < 3 || strcmp(input + length - 2, ".o"))
@@ -146,7 +181,7 @@ int main(int argc, char **argv) {
       goto invalid;
   }
   Node *p = load_program(src);
-  analyze(p);
+  analyze(p, !object_only);
   if (check) {
     free(objects);
     return 0;
@@ -163,6 +198,11 @@ int main(int argc, char **argv) {
     base = suffix(run_dir, "/program");
   } else {
     base = out ? strdup(out) : strndup(src, len - 2);
+    if (base && object_only && !out) {
+      char *with_extension = suffix(base, ".o");
+      free(base);
+      base = with_extension;
+    }
   }
   if (!base)
     fail("strdup");
@@ -186,26 +226,43 @@ int main(int argc, char **argv) {
     protect_inputs(dest, objects, object_count);
     free(dest);
   }
-  char *as = temporary(path, 0), *obj = temporary(path, 1),
-       *exe = temporary(path, 2);
-  write_file(as, ir, true);
-  run_tool((char *[]){"nasm", "-f", "elf64", "-o", obj, as, NULL});
-  const char *fixed[] = {"ld",          "-m", "elf_x86_64", "-z",
-                         "noexecstack", "-o", exe,          obj};
-  const size_t fixed_count = sizeof fixed / sizeof *fixed;
-  char **link_args = calloc(fixed_count + object_count + 1, sizeof *link_args);
-  if (!link_args)
-    fail("calloc");
-  for (size_t j = 0; j < fixed_count; j++)
-    link_args[j] = (char *)fixed[j];
-  for (size_t j = 0; j < object_count; j++)
-    link_args[fixed_count + j] =
-        objects[j][0] == '/' ? objects[j] : suffix("./", objects[j]);
-  run_tool(link_args);
-  for (size_t j = 0; j < object_count; j++)
-    if (link_args[fixed_count + j] != objects[j])
-      free(link_args[fixed_count + j]);
-  free(link_args);
+  char *obj = temporary(path, OBJECT_FILE);
+  if (assembly || nasm)
+    write_file(temporary(path, ASM_FILE), ir, ASM_FILE);
+  if (nasm)
+    run_tool((char *[]){"nasm", "-f", "elf64", "-o", obj, tmp[ASM_FILE], NULL});
+  else
+    write_file(obj, ir, OBJECT_FILE);
+
+  char *exe = NULL;
+  if (!object_only) {
+    exe = temporary(path, EXECUTABLE_FILE);
+    char *rt = NULL;
+    if (!nasm) {
+      rt = temporary(path, RUNTIME_FILE);
+      write_file(rt, NULL, RUNTIME_FILE);
+    }
+    const char *fixed[] = {"ld",          "-m", "elf_x86_64", "-z",
+                           "noexecstack", "-o", exe,          obj};
+    const size_t fixed_count = sizeof fixed / sizeof *fixed;
+    size_t first_object = fixed_count + (rt ? 1u : 0u);
+    char **link_args =
+        calloc(first_object + object_count + 1, sizeof *link_args);
+    if (!link_args)
+      fail("calloc");
+    for (size_t j = 0; j < fixed_count; j++)
+      link_args[j] = (char *)fixed[j];
+    if (rt)
+      link_args[fixed_count] = rt;
+    for (size_t j = 0; j < object_count; j++)
+      link_args[first_object + j] =
+          objects[j][0] == '/' ? objects[j] : suffix("./", objects[j]);
+    run_tool(link_args);
+    for (size_t j = 0; j < object_count; j++)
+      if (link_args[first_object + j] != objects[j])
+        free(link_args[first_object + j]);
+    free(link_args);
+  }
   free(objects);
   if (execute) {
     size_t arg_count = argc > 4 ? (size_t)(argc - 4) : 0;
@@ -222,16 +279,16 @@ int main(int argc, char **argv) {
   }
   if (assembly) {
     char *dest = suffix(path, ".asm");
-    publish(0, dest);
+    publish(ASM_FILE, dest);
     free(dest);
   }
   if (ir_dump) {
     char *dest = suffix(path, ".ir");
-    write_file(temporary(path, 3), ir, false);
-    publish(3, dest);
+    write_file(temporary(path, IR_FILE), ir, IR_FILE);
+    publish(IR_FILE, dest);
     free(dest);
   }
-  publish(2, path);
+  publish(object_only ? OBJECT_FILE : EXECUTABLE_FILE, path);
   free(path);
   return 0;
 invalid:

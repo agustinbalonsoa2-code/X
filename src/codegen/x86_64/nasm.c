@@ -26,19 +26,10 @@ static void invoke(FILE *f, Inst *i) {
   for (int j = 0; j < count && j < 6; j++)
     fprintf(f, "    mov %s, [rbp-%d]\n", regs[j], 8 * (i->dst + j));
   const char *name = i->token->text;
-  const Builtin *built = i->op == BUILTIN_CALL ? builtin(name) : NULL;
-  if (i->op == FOREIGN_CALL) {
+  if (i->op == FOREIGN_CALL)
     fprintf(f, "    call $%s\n", name);
-  } else if (!strcmp(name, "print")) {
-    Type t = (Type)i->y;
-    fprintf(f, "    call __zrt_rt_%s\n",
-            t == STR         ? "str"
-            : t == BOOL      ? "bool"
-            : t == CHAR      ? "char"
-            : signed_type(t) ? "signed"
-                             : "unsigned");
-  } else if (built)
-    fprintf(f, "    call %s\n", built->symbol);
+  else if (i->op == BUILTIN_CALL)
+    fprintf(f, "    call %s\n", runtime_symbol(i));
   else
     fprintf(f, "    call z_%s\n", name);
   if (extra)

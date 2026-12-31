@@ -30,7 +30,7 @@ reject() {
     grep -F '^' err >/dev/null
     passed "reject $2"
 }
-test "$("$zc" --version)" = 'Z Compiler 0.6.2
+test "$("$zc" --version)" = 'Z Compiler 0.7.0
 Target: x86_64-linux'
 "$zc" --help > help
 grep -q 'zc build' help
@@ -179,7 +179,7 @@ if "$zc" build hello.z -o hello.z 2>err; then exit 1; fi
 cmp original hello.z
 grep -q 'refusing to overwrite' err
 passed "source preservation"
-if PATH=/nonexistent "$zc" build hello.z -o missing 2>err; then exit 1; fi
+if PATH=/nonexistent "$zc" build hello.z --backend=nasm -o missing 2>err; then exit 1; fi
 test ! -e missing
 grep -q nasm err
 passed "assembler failure"
@@ -631,4 +631,76 @@ printf '0123456789ABCDEFG' > hex-input
 printf '%s\n' '30 31 32 33 34 35 36 37 38 39 41 42 43 44 45 46' '47' >expected
 cmp expected actual
 passed "hex formats a file across line boundaries"
+# Restrict PATH so the compiler cannot invoke NASM or any other assembler.
+mkdir -p linker-only
+ln -s "$(command -v ld)" linker-only/ld
+PATH="$PWD/linker-only" "$zc" build count.z -o no-nasm --emit-asm
+test -s no-nasm.asm
+run no-nasm 0 '0
+1
+2
+three
+4
+'
+PATH=/nonexistent "$zc" object count.z --emit-ir
+PATH=/nonexistent "$zc" object count.z -o deterministic.o
+cmp count.o deterministic.o
+test -s count.o.ir
+readelf -h count.o > header
+grep -Eq 'Type: +REL' header
+grep -q 'X86-64' header
+readelf -SW count.o > sections
+grep -q '\.note\.GNU-stack' sections
+readelf -sW count.o > symbols
+grep -q 'z_main' symbols
+readelf -rW count.o > relocations
+grep -q 'R_X86_64_PC32.*\.rodata' relocations
+grep -q 'R_X86_64_PLT32.*__zrt_rt_str' relocations
+grep -q 'R_X86_64_PLT32.*z_add' relocations
+passed "standalone ELF64 object without assembler or linker"
+PATH=/nonexistent "$zc" runtime -o runtime.o
+ld -m elf_x86_64 -o manual count.o runtime.o
+run manual 0 '0
+1
+2
+three
+4
+'
+readelf -lW manual > segments
+grep -q GNU_STACK segments
+if grep -E 'GNU_STACK.*RWE|INTERP|DYNAMIC' segments; then exit 1; fi
+passed "manually linked executable has no interpreter or executable stack"
+cat > object-library.z <<'Z'
+func triple(n: i32): i32 { return n * 3; }
+Z
+PATH=/nonexistent "$zc" object object-library.z
+cat > object-caller.c <<'C'
+#include <stdint.h>
+extern int32_t z_triple(int32_t n);
+int main(void) { return z_triple(-14) == -42 ? 0 : 1; }
+C
+"${CC:-cc}" -std=c17 -Wall -Wextra -Werror object-caller.c object-library.o -o object-caller
+run object-caller 0 ''
+cp count.z preserved-source
+if "$zc" object count.z -o count.z 2>err; then exit 1; fi
+cmp count.z preserved-source
+grep -q 'refusing to overwrite' err
+passed "object emission protects source"
+for source in count math widths pointer layout ranges casts; do
+    "$zc" build "$source.z" --backend=nasm -O0 -o nasm-exe
+    "$zc" build "$source.z" -O0 -o native-exe
+    native_status=0
+    nasm_status=0
+    ./native-exe > native-output || native_status=$?
+    ./nasm-exe > nasm-output || nasm_status=$?
+    test "$native_status" = "$nasm_status"
+    cmp native-output nasm-output
+    passed "native and NASM backends agree on $source"
+done
+"$zc" build interop/main.z --backend=nasm --link-object 'interop/math object.o' --link-object interop/abi.o -o nasm-c-interop
+run nasm-c-interop 0 '42
+-9
+-1
+18446744073709551615
+'
 echo "$count integration checks passed"
