@@ -71,4 +71,6 @@ Imports combine source modules in one compilation with a shared namespace. Float
 - [Contributing and sanitizer tests](CONTRIBUTING.md)
 - [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md)
 
+Development, testing and documentation included assistance from OpenAI Codex.
+
 Released under the [Apache License 2.0](LICENSE).
