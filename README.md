@@ -38,7 +38,7 @@ readelf -h -l -d build/count
 
 ## Release archive
 
-The Linux x86-64 archive contains `bin/zc`, sources for the examples and standard library, documentation and the license. Extract it into a directory you own. Use `bin/zc` from that directory with GNU LD on PATH.
+The Linux x86-64 archive contains `bin/zc`, sources for the examples and standard library, documentation and the license. Extract it into a directory you own. The bundled compiler uses glibc 2.34 or newer. Use `bin/zc` from that directory with GNU LD on PATH.
 
 ```sh
 tar -xzf z-1.0.0-x86_64-linux.tar.gz

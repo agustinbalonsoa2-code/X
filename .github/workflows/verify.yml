@@ -14,7 +14,7 @@ jobs:
       - name: Install build and test tools
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends build-essential clang ca-certificates git nasm python3 qemu-system-x86 seabios
+          apt-get install -y --no-install-recommends build-essential clang ca-certificates git libclang-rt-dev nasm python3 qemu-system-x86 seabios
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
