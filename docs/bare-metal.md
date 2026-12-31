@@ -30,4 +30,4 @@ The prompt accepts CR, LF and CRLF line endings, printable ASCII and backspace. 
 
 The BIOS boot sector reads the flat kernel from the disk image, sets up an identity mapping for the first 2 MiB and switches to long mode. The startup stub clears static zero-initialized storage, configures COM1 and calls the freestanding Z kernel. The kernel uses the native ELF backend and links with the boot platform's assembly symbols.
 
-This image is tested on QEMU's BIOS PC model. It uses polling for serial I/O and has built-in commands. It has no filesystem, process scheduling, graphics, UEFI support or exception handlers. Physical machines and integration with Tarnix OS have yet to be tested.
+This image is tested on QEMU's BIOS PC model. It uses polling for serial I/O and has built-in commands. It has no filesystem, process scheduling, graphics, UEFI support or exception handlers. Physical machines have yet to be tested. The [Tarnix module example](tarnix-modules.md) is a separate integration with the Tarnix kernel.

@@ -39,7 +39,7 @@ static Type call(Node *n) {
   Node *arg = n->a;
   const Builtin *built = builtin(n->tok->text);
   if (built && !find(n)) {
-    if (target == X86_64_NONE && !freestanding_builtin(built))
+    if (target != X86_64_LINUX && !freestanding_builtin(built))
       error(n->tok, 5, "'%s' requires the Linux runtime", built->name);
     size_t count = 0;
     for (Node *p = arg; p; p = p->next)
@@ -300,7 +300,7 @@ static void check_foreign_type(Type type, Token *at) {
 void analyze(Node *program, bool require_entry, Target requested_target) {
   target = requested_target;
   env = NULL;
-  Node *entry = NULL;
+  Node *entry = NULL, *module_init = NULL;
   for (Node *n = program; n; n = n->next) {
     bind(n, NULL);
     if (aggregate(n->type))
@@ -308,10 +308,12 @@ void analyze(Node *program, bool require_entry, Target requested_target) {
     if (n->external) {
       const char *name = n->tok->text;
       if (!strncmp(name, "z_", 2) || !strncmp(name, "__zrt_", 6) ||
-          !strcmp(name, "_start"))
+          !strncmp(name, "__zmod_", 7) || !strcmp(name, "_start"))
         error(n->tok, 5, "foreign name conflicts with a compiler symbol");
       check_foreign_type(n->type, n->tok);
     }
+    if (named(n, "module_init"))
+      module_init = n;
     if (named(n, "main"))
       entry = n;
     if (n->kind == CONST) {
@@ -327,6 +329,11 @@ void analyze(Node *program, bool require_entry, Target requested_target) {
        (entry && (entry->kind != FUNC || entry->type != I32 || entry->a ||
                   entry->external))))
     error(entry ? entry->tok : program->tok, 5, "expected func main(): i32");
+  if (target == X86_64_TARNIX &&
+      (!module_init || module_init->kind != FUNC || module_init->external ||
+       module_init->a || module_init->type != BOOL))
+    error(module_init ? module_init->tok : program->tok, 5,
+          "expected func module_init(): bool for Tarnix ABI 1");
   Symbol *globals = env;
   for (Node *fn = program; fn; fn = fn->next)
     if (fn->kind == FUNC) {

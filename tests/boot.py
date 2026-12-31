@@ -55,7 +55,7 @@ def run_image(emulator, image):
             startup = read_until(b"z> ")
             assert b"Z boot console\r\n" in startup, startup
             issue(b"help\r", b"help  version  echo TEXT  clear  halt\r\n")
-            issue(b"version\r\n", b"Z 0.8.0 (x86_64-none)\r\n")
+            issue(b"version\r\n", b"Z 0.9.0 (x86_64-none)\r\n")
             issue(b"echo hello Z\n", b"\r\nhello Z\r\n")
             issue(b"echo aX\x7fb\r", b"\r\nab\r\n")
             issue(b"clear\r", b"\x1b[2J\x1b[H")

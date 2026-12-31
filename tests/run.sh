@@ -30,7 +30,7 @@ reject() {
     grep -F '^' err >/dev/null
     passed "reject $2"
 }
-test "$("$zc" --version)" = 'Z Compiler 0.8.0
+test "$("$zc" --version)" = 'Z Compiler 0.9.0
 Target: x86_64-linux'
 "$zc" --help > help
 grep -q 'zc build' help
@@ -756,4 +756,66 @@ if PATH=/nonexistent "$zc" object hello.z --target=x86_64-none -o rejected.o 2>e
 grep -Fq "'print' requires the Linux runtime" err
 test ! -e rejected.o
 passed "freestanding rejects Linux builtins"
+mkdir -p tarnix-fixture
+cp "${zc%/*}/examples/tarnix-module/hello.z" tarnix-fixture/hello.z
+cat > tarnix-fixture/decline.z <<'Z'
+func log_message(text: str): bool { return str_len(text) != 0; }
+func module_init(): bool { return log_message(""); }
+Z
+PATH=/nonexistent "$zc" check tarnix-fixture/hello.z --target=x86_64-tarnix
+PATH=/nonexistent "$zc" object tarnix-fixture/hello.z --target=x86_64-tarnix --module-name zhello -o tarnix-fixture/hello.o
+PATH=/nonexistent "$zc" object tarnix-fixture/decline.z --target=x86_64-tarnix --module-name decline -o tarnix-fixture/decline.o
+readelf -sW tarnix-fixture/hello.o > symbols
+grep -Eq '24 +OBJECT +GLOBAL .*z_module_zhello' symbols
+readelf -rW tarnix-fixture/hello.o > relocations
+grep -Eq 'R_X86_64_64.*\.rodata' relocations
+grep -Eq 'R_X86_64_64.*__zmod_zhello\.module_init' relocations
+nm -u tarnix-fixture/hello.o > undefined
+test "$(awk '{print $NF}' undefined)" = console_put
+passed "Tarnix module exports ABI descriptor without Linux dependencies"
+cat > tarnix-fixture/descriptor.c <<'C'
+#include <stdbool.h>
+#include <stdint.h>
+#include <string.h>
+#include <stdio.h>
+struct kernel_module {
+  uint32_t abi;
+  const char *name;
+  bool (*initialize)(void);
+};
+extern const struct kernel_module z_module_zhello;
+extern const struct kernel_module z_module_decline;
+void console_put(char byte) { putchar(byte); }
+int main(void) {
+  if (z_module_zhello.abi != 1 || z_module_decline.abi != 1 ||
+      strcmp(z_module_zhello.name, "zhello") ||
+      strcmp(z_module_decline.name, "decline") ||
+      !z_module_zhello.initialize() || z_module_decline.initialize())
+    return 1;
+  return 0;
+}
+C
+"${CC:-cc}" -std=c17 -Wall -Wextra -Werror tarnix-fixture/descriptor.c tarnix-fixture/hello.o tarnix-fixture/decline.o -no-pie -o module-descriptor
+run module-descriptor 0 'Z kernel module initialized.
+'
+status=0
+"$zc" object tarnix-fixture/hello.z --target=x86_64-tarnix -o missing-name.o 2>err || status=$?
+test "$status" = 2
+grep -Fq -- '--module-name is required' err
+test ! -e missing-name.o
+passed "Tarnix module requires an explicit name"
+status=0
+"$zc" object tarnix-fixture/hello.z --target=x86_64-tarnix --module-name 'invalid-name' -o invalid-name.o 2>err || status=$?
+test "$status" = 2
+grep -q 'ASCII identifier' err
+test ! -e invalid-name.o
+passed "Tarnix module name validation"
+for source in 'func main(): i32 { return 0; }' 'func module_init(): i32 { return 0; }' 'extern func module_init(): bool;'; do
+    printf '%s\n' "$source" > bad-module.z
+    status=0
+    "$zc" check bad-module.z --target=x86_64-tarnix 2>err || status=$?
+    test "$status" = 1
+    grep -Fq 'expected func module_init(): bool for Tarnix ABI 1' err
+done
+passed "Tarnix rejects missing, external and mistyped initializers"
 echo "$count integration checks passed"

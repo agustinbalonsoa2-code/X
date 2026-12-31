@@ -14,7 +14,7 @@ The C17 driver in `src/main.c` runs one compilation per process. The shared decl
 
 ## Calls and targets
 
-The System V AMD64 integer calling convention uses RDI, RSI, RDX, RCX, R8 and R9, then stack arguments pushed in reverse order. The caller aligns RSP to 16 bytes before a call. RBP anchors the frame and is restored on return. Results use RAX. All Z arguments are currently single-word values. Z function labels use a `z_` prefix. This internal representation does not define a public foreign ABI.
+The System V AMD64 integer calling convention uses RDI, RSI, RDX, RCX, R8 and R9, then stack arguments pushed in reverse order. The caller aligns RSP to 16 bytes before a call. RBP anchors the frame and is restored on return. Results use RAX. All Z arguments are currently single-word values. Ordinary Z function labels use a `z_` prefix. The Tarnix target namespaces each module’s internal functions and exports an ABI 1 descriptor with two absolute relocations in read-only data. This internal representation does not define a public foreign ABI.
 
 The compiler build embeds the assembly source and preassembled object for the separate Linux runtime. Its entry point calls `z_main`. The runtime uses Linux syscalls for file and console I/O, argument storage and process termination. The freestanding target leaves startup and platform I/O to the caller. The [bootable example](bare-metal.md) provides a BIOS loader, startup code and serial I/O.
 

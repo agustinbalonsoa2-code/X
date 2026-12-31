@@ -5,11 +5,13 @@
 #include <unistd.h>
 static const char usage[] =
     "Usage: zc --help | --version\n"
-    "       zc check FILE.z [--target=x86_64-none]\n"
+    "       zc check FILE.z [--target=TARGET]\n"
     "       zc run FILE.z [-- ARG ...]\n"
     "       zc build FILE.z [-o OUTPUT] [--emit-asm] [--emit-ir] [-O0]\n"
     "       zc object FILE.z [-o OUTPUT.o] [--emit-ir] [-O0] "
     "[--target=x86_64-none]\n"
+    "       zc object FILE.z --target=x86_64-tarnix --module-name NAME [-o "
+    "OUTPUT.o]\n"
     "       zc runtime -o OUTPUT.o\n"
     "       Build with --backend=nasm to select the assembly backend.\n"
     "       Link C objects with repeatable --link-object FILE.o options.\n"
@@ -79,7 +81,8 @@ static char *temporary(const char *base, int index) {
     fail(name);
   return name;
 }
-static void write_file(const char *path, Inst *ir, int kind, Target target) {
+static void write_file(const char *path, Inst *ir, int kind, Target target,
+                       const char *module_name) {
   FILE *f = fopen(path, "wb");
   if (!f)
     fail(path);
@@ -88,7 +91,7 @@ static void write_file(const char *path, Inst *ir, int kind, Target target) {
     generate(f, ir);
     break;
   case OBJECT_FILE:
-    generate_object(f, ir, target);
+    generate_object(f, ir, target, module_name);
     break;
   case IR_FILE:
     dump_ir(f, ir);
@@ -123,10 +126,21 @@ static void protect_inputs(const char *output, char **objects, size_t count) {
     }
   }
 }
+static bool valid_module_name(const char *name) {
+  if (!*name || strlen(name) > 63)
+    return false;
+  for (size_t i = 0; name[i]; ++i) {
+    char c = name[i];
+    if (!(c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+          (i > 0 && c >= '0' && c <= '9')))
+      return false;
+  }
+  return true;
+}
 int main(int argc, char **argv) {
   char **objects = NULL;
   if (argc == 2 && !strcmp(argv[1], "--version")) {
-    puts("Z Compiler 0.8.0\nTarget: x86_64-linux");
+    puts("Z Compiler 0.9.0\nTarget: x86_64-linux");
     return 0;
   }
   if (argc == 2 && !strcmp(argv[1], "--help")) {
@@ -138,7 +152,7 @@ int main(int argc, char **argv) {
       goto invalid;
     atexit(cleanup);
     write_file(temporary(argv[3], RUNTIME_FILE), NULL, RUNTIME_FILE,
-               X86_64_LINUX);
+               X86_64_LINUX, NULL);
     publish(RUNTIME_FILE, argv[3]);
     return 0;
   }
@@ -161,11 +175,14 @@ int main(int argc, char **argv) {
   size_t object_count = 0;
   bool optimized = true, target_set = false;
   Target target = X86_64_LINUX;
+  const char *module_name = NULL;
   for (int j = 3; !execute && j < argc; j++) {
     if ((check || object_only) && !target_set &&
         !strncmp(argv[j], "--target=", 9)) {
       if (!strcmp(argv[j] + 9, "x86_64-none"))
         target = X86_64_NONE;
+      else if (!strcmp(argv[j] + 9, "x86_64-tarnix"))
+        target = X86_64_TARNIX;
       else if (strcmp(argv[j] + 9, "x86_64-linux"))
         goto invalid;
       target_set = true;
@@ -173,7 +190,16 @@ int main(int argc, char **argv) {
     }
     if (check)
       goto invalid;
-    if (!strcmp(argv[j], "-O0"))
+    if (object_only && !module_name && !strcmp(argv[j], "--module-name") &&
+        j + 1 < argc) {
+      module_name = argv[++j];
+      if (!valid_module_name(module_name)) {
+        fputs(
+            "zc: module name must be an ASCII identifier of at most 63 bytes\n",
+            stderr);
+        goto invalid;
+      }
+    } else if (!strcmp(argv[j], "-O0"))
       optimized = false;
     else if (!object_only && !strcmp(argv[j], "--backend=nasm"))
       nasm = true;
@@ -192,6 +218,11 @@ int main(int argc, char **argv) {
       out = argv[++j];
     else
       goto invalid;
+  }
+  if (object_only && (target == X86_64_TARNIX) != (module_name != NULL)) {
+    fputs("zc: --module-name is required for x86_64-tarnix objects only\n",
+          stderr);
+    goto invalid;
   }
   Node *p = load_program(src);
   analyze(p, !object_only, target);
@@ -241,11 +272,11 @@ int main(int argc, char **argv) {
   }
   char *obj = temporary(path, OBJECT_FILE);
   if (assembly || nasm)
-    write_file(temporary(path, ASM_FILE), ir, ASM_FILE, target);
+    write_file(temporary(path, ASM_FILE), ir, ASM_FILE, target, NULL);
   if (nasm)
     run_tool((char *[]){"nasm", "-f", "elf64", "-o", obj, tmp[ASM_FILE], NULL});
   else
-    write_file(obj, ir, OBJECT_FILE, target);
+    write_file(obj, ir, OBJECT_FILE, target, module_name);
 
   char *exe = NULL;
   if (!object_only) {
@@ -253,7 +284,7 @@ int main(int argc, char **argv) {
     char *rt = NULL;
     if (!nasm) {
       rt = temporary(path, RUNTIME_FILE);
-      write_file(rt, NULL, RUNTIME_FILE, target);
+      write_file(rt, NULL, RUNTIME_FILE, target, NULL);
     }
     const char *fixed[] = {"ld",          "-m", "elf_x86_64", "-z",
                            "noexecstack", "-o", exe,          obj};
@@ -297,7 +328,7 @@ int main(int argc, char **argv) {
   }
   if (ir_dump) {
     char *dest = suffix(path, ".ir");
-    write_file(temporary(path, IR_FILE), ir, IR_FILE, target);
+    write_file(temporary(path, IR_FILE), ir, IR_FILE, target, NULL);
     publish(IR_FILE, dest);
     free(dest);
   }

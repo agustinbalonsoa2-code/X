@@ -10,7 +10,7 @@ typedef struct {
 
 typedef struct ElfSymbol ElfSymbol;
 typedef struct {
-  Bytes text, rodata, relocations;
+  Bytes text, rodata, relocations, rodata_relocations;
   ElfSymbol *symbols, *last_symbol;
   uint32_t symbol_count;
 } ElfObject;
@@ -21,6 +21,8 @@ uint32_t elf_symbol(ElfObject *object, const char *name);
 void elf_define(ElfObject *object, const char *name);
 void elf_relocate(ElfObject *object, uint32_t symbol, uint32_t kind,
                   int64_t addend);
+void elf_tarnix_module(ElfObject *object, const char *name,
+                       const char *initializer);
 void elf_write(ElfObject *object, FILE *output);
 void elf_free(ElfObject *object);
 

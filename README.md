@@ -1,4 +1,4 @@
-# Z 0.8.0
+# Z 0.9.0
 
 <img src="assets/z-logo.png" alt="Official Z Programming Language logo" width="160">
 
@@ -57,6 +57,15 @@ make boot-run
 
 The image starts a BIOS-based x86-64 console over the QEMU serial terminal. Type `help` for commands and `halt` to end the session.
 
+## Tarnix OS kernel modules
+
+```sh
+make tarnix-module
+readelf -sWr build/zhello.o
+```
+
+The experimental target produces linked-in module objects for Tarnix OS kernel module ABI 1. With a compatible local Tarnix source tree, `make tarnix-test TARNIX_SRC=/path/to/tarnix-os` checks registration in QEMU using a temporary build.
+
 ## Development
 
 ```sh
@@ -78,6 +87,7 @@ Imports combine source modules in one compilation with a shared namespace. The f
 - [Standard library](std/README.md)
 - [Pointers, arrays and structures](docs/memory.md)
 - [ELF object files and manual linking](docs/objects.md)
+- [Tarnix module ABI and integration](docs/tarnix-modules.md)
 - [Bare-metal console and QEMU](docs/bare-metal.md)
 - [Compiler and runtime architecture](docs/architecture.md)
 - [Contributing and sanitizer tests](CONTRIBUTING.md)

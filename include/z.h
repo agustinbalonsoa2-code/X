@@ -128,7 +128,7 @@ typedef Node *(*ImportLoader)(Token *name);
 Node *parse(Token *tokens, ImportLoader import);
 Node *load_program(const char *path);
 void protect_sources(const char *output);
-typedef enum { X86_64_LINUX, X86_64_NONE } Target;
+typedef enum { X86_64_LINUX, X86_64_NONE, X86_64_TARNIX } Target;
 void analyze(Node *program, bool require_entry, Target target);
 enum { LABEL = 500, JUMP, JZ, JNZ, MOVE, FRAME, FOREIGN_CALL, BUILTIN_CALL };
 typedef struct Inst Inst;
@@ -144,6 +144,7 @@ void dump_ir(FILE *out, Inst *ir);
 void generate(FILE *out, Inst *ir);
 void optimize(Node *program);
 const char *runtime_symbol(const Inst *call);
-void generate_object(FILE *out, Inst *ir, Target target);
+void generate_object(FILE *out, Inst *ir, Target target,
+                     const char *module_name);
 bool freestanding_builtin(const Builtin *built);
 void write_runtime_object(FILE *out);

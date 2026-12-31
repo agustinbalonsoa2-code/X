@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+- Added the experimental x86_64-tarnix target for linked-in kernel modules.
+- Added ABI 1 descriptors and namespaced module functions to the ELF writer.
+- Added a module example, ABI tests and a QEMU integration test against Tarnix OS 0.6.179.
+
 ## 0.8.0
 
 - Added a BIOS-bootable x86-64 image with a serial console written in Z.

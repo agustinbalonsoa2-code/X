@@ -66,8 +66,13 @@ static void call(ElfObject *object, const char *name) {
   byte(&object->text, 0xe8);
   elf_relocate(object, elf_symbol(object, name), R_X86_64_PLT32, -4);
 }
-static void z_name(char name[258], const char *source) {
-  snprintf(name, 258, "z_%s", source);
+enum { FUNCTION_NAME_MAX = 327 };
+static void z_name(char name[FUNCTION_NAME_MAX], const char *source,
+                   const char *module_name) {
+  if (module_name)
+    snprintf(name, FUNCTION_NAME_MAX, "__zmod_%s.%s", module_name, source);
+  else
+    snprintf(name, FUNCTION_NAME_MAX, "z_%s", source);
 }
 static void inline_string_operation(Bytes *code, const Builtin *built) {
   // The string pointer is nullable. A non-null value starts with its length.
@@ -90,7 +95,8 @@ static void inline_string_operation(Bytes *code, const Builtin *built) {
   else
     bytes_append(code, at, sizeof at);
 }
-static void invoke(ElfObject *object, const Inst *i, Target target) {
+static void invoke(ElfObject *object, const Inst *i, Target target,
+                   const char *module_name) {
   Bytes *code = &object->text;
   int count = i->x, extra = count > 6 ? count - 6 : 0;
   if (extra % 2)
@@ -100,7 +106,7 @@ static void invoke(ElfObject *object, const Inst *i, Target target) {
   for (int j = 0; j < count && j < 6; ++j)
     load_slot(code, parameters[j], i->dst + j);
   if (i->op == BUILTIN_CALL) {
-    if (target == X86_64_NONE)
+    if (target != X86_64_LINUX)
       inline_string_operation(code, builtin(i->token->text));
     else
       call(object, runtime_symbol(i));
@@ -108,8 +114,8 @@ static void invoke(ElfObject *object, const Inst *i, Target target) {
     call(object, i->token->text);
     normalize(code, i->type);
   } else {
-    char name[258];
-    z_name(name, i->token->text);
+    char name[FUNCTION_NAME_MAX];
+    z_name(name, i->token->text, module_name);
     call(object, name);
   }
   if (extra)
@@ -230,7 +236,7 @@ static void indexed_address(ElfObject *object, const Inst *i, Target target) {
   load_slot(code, RAX, i->x);
   load_slot(code, RCX, i->y);
   group32(code, 7, RCX, (int)i->value);
-  if (target == X86_64_NONE) {
+  if (target != X86_64_LINUX) {
     static const unsigned char trap[] = {0x72, 0x02, 0x0f, 0x0b}; // jb +2; ud2
     bytes_append(code, trap, sizeof trap);
   } else {
@@ -295,7 +301,8 @@ static void patch_branches(Bytes *code, Branch *branches,
   }
 }
 
-void generate_object(FILE *output, Inst *ir, Target target) {
+void generate_object(FILE *output, Inst *ir, Target target,
+                     const char *module_name) {
   ElfObject object = {0};
   Bytes *code = &object.text;
   Branch *branches = NULL;
@@ -314,8 +321,8 @@ void generate_object(FILE *output, Inst *ir, Target target) {
     int d = i->dst, x = i->x;
     switch (i->op) {
     case FRAME: {
-      char name[258];
-      z_name(name, i->token->text);
+      char name[FUNCTION_NAME_MAX];
+      z_name(name, i->token->text, module_name);
       elf_define(&object, name);
       byte(code, 0x55); // push rbp
       rr(code, 0x8b, true, RBP, RSP);
@@ -349,7 +356,7 @@ void generate_object(FILE *output, Inst *ir, Target target) {
     case CALL:
     case FOREIGN_CALL:
     case BUILTIN_CALL:
-      invoke(&object, i, target);
+      invoke(&object, i, target, module_name);
       if (i->type == VOID)
         continue;
       break;
@@ -396,6 +403,11 @@ void generate_object(FILE *output, Inst *ir, Target target) {
       break;
     }
     store_slot(code, d);
+  }
+  if (target == X86_64_TARNIX) {
+    char initializer[FUNCTION_NAME_MAX];
+    z_name(initializer, "module_init", module_name);
+    elf_tarnix_module(&object, module_name, initializer);
   }
   patch_branches(code, branches, labels);
   elf_write(&object, output);

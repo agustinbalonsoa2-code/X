@@ -1,6 +1,6 @@
 # Z roadmap
 
-These milestones are tentative. Versions 0.1.0 through 0.8.0 are implemented.
+These milestones are tentative. Versions 0.1.0 through 0.9.0 are implemented.
 
 | Version | Goal |
 | --- | --- |
@@ -15,11 +15,11 @@ These milestones are tentative. Versions 0.1.0 through 0.8.0 are implemented.
 | 0.7.0 | Direct ELF object generation |
 | 0.7.1 | Freestanding object generation |
 | 0.8.0 | Freestanding and bare-metal targets |
-| 0.9.0 | Experimental Tarnix OS kernel module support |
+| 0.9.0 | Experimental linked-in Tarnix OS kernel modules |
 | 1.0.0 | First stable release |
 
 ## Text-mode operating system goal
 
-The target is a bootable system with a text console and interactive commands during 2027. The 0.8.0 example boots a Z shell in QEMU and runs built-in commands over serial. Future milestones include additional devices and commands, persistent storage, and experimental integration with Tarnix OS. This is a development goal with no fixed release date.
+The target is a bootable system with a text console and interactive commands during 2027. The 0.8.0 example boots a Z shell in QEMU and runs built-in commands over serial. Future milestones include additional devices and commands, persistent storage, and expansion beyond linked-in Tarnix OS modules. This is a development goal with no fixed release date.
 
 Longer-term goals include ARM64, RISC-V and self-hosting.

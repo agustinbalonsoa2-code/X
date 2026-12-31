@@ -47,3 +47,12 @@ boot-run: boot-image
 boot-test: boot-image
 	python3 tests/boot.py "$(QEMU)" build/z-console.img
 .PHONY: boot-image boot-run boot-test
+
+TARNIX_SRC ?=
+build/zhello.o: examples/tarnix-module/hello.z zc
+	./zc object $< --target=x86_64-tarnix --module-name zhello -o $@
+tarnix-module: build/zhello.o
+tarnix-test: tarnix-module
+	@test -n "$(TARNIX_SRC)" || { echo 'Set TARNIX_SRC to a Tarnix OS source directory.' >&2; exit 1; }
+	python3 tests/tarnix.py --source "$(TARNIX_SRC)" --module build/zhello.o --qemu "$(QEMU)" --log build/tarnix-build.log
+.PHONY: tarnix-module tarnix-test

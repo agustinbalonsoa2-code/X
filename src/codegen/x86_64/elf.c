@@ -6,6 +6,7 @@ enum {
   TEXT,
   RODATA,
   RELA_TEXT,
+  RELA_RODATA,
   SYMTAB,
   STRTAB,
   SHSTRTAB,
@@ -16,8 +17,8 @@ enum {
 struct ElfSymbol {
   const char *name;
   uint32_t index;
-  bool defined;
-  size_t offset;
+  uint16_t section;
+  size_t offset, size;
   ElfSymbol *next;
 };
 
@@ -75,19 +76,23 @@ uint32_t elf_symbol(ElfObject *object, const char *name) {
 
 void elf_define(ElfObject *object, const char *name) {
   ElfSymbol *s = symbol(object, name);
-  s->defined = true;
+  s->section = TEXT;
   s->offset = object->text.size;
 }
 
-void elf_relocate(ElfObject *object, uint32_t index, uint32_t kind,
-                  int64_t addend) {
+static void relocation(Bytes *section, Bytes *table, uint32_t index,
+                       uint32_t kind, int64_t addend, unsigned width) {
   Elf64_Rela relocation = {
-      .r_offset = object->text.size,
+      .r_offset = section->size,
       .r_info = ELF64_R_INFO(index, kind),
       .r_addend = addend,
   };
-  bytes_append(&object->relocations, &relocation, sizeof relocation);
-  little_endian(&object->text, 0, 4);
+  bytes_append(table, &relocation, sizeof relocation);
+  little_endian(section, 0, width);
+}
+void elf_relocate(ElfObject *object, uint32_t index, uint32_t kind,
+                  int64_t addend) {
+  relocation(&object->text, &object->relocations, index, kind, addend, 4);
 }
 
 static uint32_t add_string(Bytes *table, const char *name) {
@@ -102,6 +107,28 @@ static void aligned(Bytes *file, size_t align) {
   static const unsigned char zero[8];
   size_t padding = (align - file->size % align) % align;
   bytes_append(file, zero, padding);
+}
+
+void elf_tarnix_module(ElfObject *object, const char *name,
+                       const char *initializer) {
+  enum { ABI_VERSION = 1, DESCRIPTOR_SIZE = 24 };
+  Bytes *data = &object->rodata;
+  aligned(data, 8);
+  char symbol_name[73];
+  snprintf(symbol_name, sizeof symbol_name, "z_module_%s", name);
+  ElfSymbol *descriptor = symbol(object, symbol_name);
+  descriptor->section = RODATA;
+  descriptor->offset = data->size;
+  descriptor->size = DESCRIPTOR_SIZE;
+  int64_t name_offset = (int64_t)data->size + DESCRIPTOR_SIZE;
+  // uint32_t abi, four padding bytes, const char *name, bool
+  // (*initialize)(void).
+  little_endian(data, ABI_VERSION, 8);
+  relocation(data, &object->rodata_relocations, SECTION_RODATA_SYMBOL,
+             R_X86_64_64, name_offset, 8);
+  relocation(data, &object->rodata_relocations, elf_symbol(object, initializer),
+             R_X86_64_64, 0, 8);
+  bytes_append(data, name, strlen(name) + 1);
 }
 
 void elf_write(ElfObject *object, FILE *output) {
@@ -120,15 +147,17 @@ void elf_write(ElfObject *object, FILE *output) {
   for (ElfSymbol *s = object->symbols; s; s = s->next) {
     entry = (Elf64_Sym){
         .st_name = add_string(&strings, s->name),
-        .st_info = ELF64_ST_INFO(STB_GLOBAL, STT_FUNC),
-        .st_shndx = s->defined ? TEXT : SHN_UNDEF,
+        .st_info = ELF64_ST_INFO(STB_GLOBAL,
+                                 s->section == RODATA ? STT_OBJECT : STT_FUNC),
+        .st_shndx = s->section,
         .st_value = s->offset,
+        .st_size = s->size,
     };
     bytes_append(&symbols, &entry, sizeof entry);
   }
 
   static const char *const names[SECTION_COUNT] = {
-      "",        ".text",   ".rodata",   ".rela.text",
+      "",        ".text",   ".rodata",   ".rela.text",      ".rela.rodata",
       ".symtab", ".strtab", ".shstrtab", ".note.GNU-stack",
   };
   uint32_t labels[SECTION_COUNT] = {0};
@@ -148,6 +177,12 @@ void elf_write(ElfObject *object, FILE *output) {
                      .sh_info = TEXT,
                      .sh_addralign = 8,
                      .sh_entsize = sizeof(Elf64_Rela)},
+      [RELA_RODATA] = {.sh_type = SHT_RELA,
+                       .sh_flags = SHF_INFO_LINK,
+                       .sh_link = SYMTAB,
+                       .sh_info = RODATA,
+                       .sh_addralign = 8,
+                       .sh_entsize = sizeof(Elf64_Rela)},
       [SYMTAB] = {.sh_type = SHT_SYMTAB,
                   .sh_link = STRTAB,
                   .sh_info = 2,
@@ -159,8 +194,15 @@ void elf_write(ElfObject *object, FILE *output) {
   };
   const Bytes empty = {0};
   const Bytes *payload[SECTION_COUNT] = {
-      NULL,     &object->text, &object->rodata, &object->relocations,
-      &symbols, &strings,      &sections,       &empty,
+      NULL,
+      &object->text,
+      &object->rodata,
+      &object->relocations,
+      &object->rodata_relocations,
+      &symbols,
+      &strings,
+      &sections,
+      &empty,
   };
   Elf64_Ehdr header = {
       .e_ident = {ELFMAG0, ELFMAG1, ELFMAG2, ELFMAG3, ELFCLASS64, ELFDATA2LSB,
@@ -199,4 +241,5 @@ void elf_free(ElfObject *object) {
   free(object->text.data);
   free(object->rodata.data);
   free(object->relocations.data);
+  free(object->rodata_relocations.data);
 }
