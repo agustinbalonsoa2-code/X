@@ -24,10 +24,14 @@ Existing standalone executables can continue to run. When relinking, rebuild all
 
 ## Release history
 
-[Z 1.0.0](https://github.com/agustinbalonsoa2-code/Z/releases/tag/v1.0.0) is the original Z stable release. Its Git tag and artifacts remain historical. The proposed X release tag is `x-v1.0.0`, leaving `v1.0.0` attached to the Z release.
+[Z 1.0.0](https://github.com/agustinbalonsoa2-code/X/releases/tag/v1.0.0) is the original Z stable release. Its Git tag and artifacts remain historical. The X release tag is `x-v1.0.0`, leaving `v1.0.0` attached to the Z release.
 
-## Proposed GitHub cutover
+## GitHub repository
 
-The verified repository remains `agustinbalonsoa2-code/Z`. The proposed destination is `agustinbalonsoa2-code/X`. GitHub returned 404 for that destination in the read-only check, so this document does not use it as an active link.
+The original repository was renamed to [agustinbalonsoa2-code/X](https://github.com/agustinbalonsoa2-code/X) in place. Existing checkouts can update their origin.
 
-After approval, update the identity and repository metadata on the existing GitHub repository. Rename that repository in place and verify its default branch, historical tags, releases and assets at the new location. Update the local origin and any active links only after that verification. Publish X on its distinct tag. Leave the original Z tags and release records as they are. [GitHub repository rename behavior](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository)
+```sh
+git remote set-url origin https://github.com/agustinbalonsoa2-code/X.git
+```
+
+The previous Z release tags and assets remain available. X 1.0.0 uses the distinct tag `x-v1.0.0`.
