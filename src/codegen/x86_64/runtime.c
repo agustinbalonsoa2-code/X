@@ -1,4 +1,4 @@
-#include "z.h"
+#include "x.h"
 
 const char *runtime_symbol(const Inst *call) {
   const Builtin *built = builtin(call->token->text);
@@ -6,12 +6,12 @@ const char *runtime_symbol(const Inst *call) {
     return built->symbol;
   Type type = call->y;
   if (type == STR)
-    return "__zrt_rt_str";
+    return "__xrt_rt_str";
   if (type == BOOL)
-    return "__zrt_rt_bool";
+    return "__xrt_rt_bool";
   if (type == CHAR)
-    return "__zrt_rt_char";
-  return signed_type(type) ? "__zrt_rt_signed" : "__zrt_rt_unsigned";
+    return "__xrt_rt_char";
+  return signed_type(type) ? "__xrt_rt_signed" : "__xrt_rt_unsigned";
 }
 
 static const unsigned char runtime_object[] = {

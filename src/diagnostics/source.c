@@ -1,4 +1,4 @@
-#include "z.h"
+#include "x.h"
 #include <stdarg.h>
 #include <stddef.h>
 _Noreturn void error(Token *t, int code, const char *fmt, ...) {
@@ -9,7 +9,7 @@ _Noreturn void error(Token *t, int code, const char *fmt, ...) {
       line++;
       start = i + 1;
     }
-  fprintf(stderr, "error[Z%04d]: ", code);
+  fprintf(stderr, "error[X%04d]: ", code);
   va_list args;
   va_start(args, fmt);
   vfprintf(stderr, fmt, args);
@@ -44,7 +44,7 @@ Source *read_source(const char *path) {
     fprintf(stderr, "%s: source exceeds 1 MiB\n", path);
     exit(1);
   }
-  Source *unit = allocz(sizeof *unit);
+  Source *unit = allocx(sizeof *unit);
   *unit = (Source){path, s, n};
   char *zero = memchr(s, 0, n);
   if (zero)

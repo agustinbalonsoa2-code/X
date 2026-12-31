@@ -67,12 +67,12 @@ static void call(ElfObject *object, const char *name) {
   elf_relocate(object, elf_symbol(object, name), R_X86_64_PLT32, -4);
 }
 enum { FUNCTION_NAME_MAX = 327 };
-static void z_name(char name[FUNCTION_NAME_MAX], const char *source,
+static void x_name(char name[FUNCTION_NAME_MAX], const char *source,
                    const char *module_name) {
   if (module_name)
-    snprintf(name, FUNCTION_NAME_MAX, "__zmod_%s.%s", module_name, source);
+    snprintf(name, FUNCTION_NAME_MAX, "__xmod_%s.%s", module_name, source);
   else
-    snprintf(name, FUNCTION_NAME_MAX, "z_%s", source);
+    snprintf(name, FUNCTION_NAME_MAX, "x_%s", source);
 }
 static void inline_string_operation(Bytes *code, const Builtin *built) {
   // The string pointer is nullable. A non-null value starts with its length.
@@ -115,7 +115,7 @@ static void invoke(ElfObject *object, const Inst *i, Target target,
     normalize(code, i->type);
   } else {
     char name[FUNCTION_NAME_MAX];
-    z_name(name, i->token->text, module_name);
+    x_name(name, i->token->text, module_name);
     call(object, name);
   }
   if (extra)
@@ -126,7 +126,7 @@ static void jump(Bytes *code, Branch **branches, unsigned opcode, int label) {
   if (opcode != 0xe9)
     byte(code, 0x0f);
   byte(code, opcode);
-  Branch *branch = allocz(sizeof *branch);
+  Branch *branch = allocx(sizeof *branch);
   *branch = (Branch){label, code->size, *branches};
   *branches = branch;
   imm32(code, 0);
@@ -242,7 +242,7 @@ static void indexed_address(ElfObject *object, const Inst *i, Target target) {
   } else {
     byte(code, 0x0f);
     byte(code, 0x83); // jae
-    elf_relocate(object, elf_symbol(object, "__zrt_rt_bounds"), R_X86_64_PC32,
+    elf_relocate(object, elf_symbol(object, "__xrt_rt_bounds"), R_X86_64_PC32,
                  -4);
   }
   rr(code, 0x69, true, RCX, RCX);
@@ -322,7 +322,7 @@ void generate_object(FILE *output, Inst *ir, Target target,
     switch (i->op) {
     case FRAME: {
       char name[FUNCTION_NAME_MAX];
-      z_name(name, i->token->text, module_name);
+      x_name(name, i->token->text, module_name);
       elf_define(&object, name);
       byte(code, 0x55); // push rbp
       rr(code, 0x8b, true, RBP, RSP);
@@ -406,7 +406,7 @@ void generate_object(FILE *output, Inst *ir, Target target,
   }
   if (target == X86_64_TARNIX) {
     char initializer[FUNCTION_NAME_MAX];
-    z_name(initializer, "module_init", module_name);
+    x_name(initializer, "module_init", module_name);
     elf_tarnix_module(&object, module_name, initializer);
   }
   patch_branches(code, branches, labels);

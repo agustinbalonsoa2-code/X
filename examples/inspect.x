@@ -1,4 +1,4 @@
-import "../std/text.z";
+import "../std/text.x";
 
 func main(): i32 {
     if argc() != 2 {

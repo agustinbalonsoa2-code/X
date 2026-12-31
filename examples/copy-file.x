@@ -1,4 +1,4 @@
-import "../std/io.z";
+import "../std/io.x";
 
 func main(): i32 {
     if argc() != 3 {

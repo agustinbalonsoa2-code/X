@@ -1,4 +1,4 @@
-#include "z.h"
+#include "x.h"
 #include <errno.h>
 typedef struct Symbol {
   Node *decl;
@@ -17,7 +17,7 @@ static void bind(Node *n, Symbol *boundary) {
   for (Symbol *s = env; s != boundary; s = s->next)
     if (named(s->decl, n->tok->text))
       error(n->tok, 5, "duplicate declaration of '%s'", n->tok->text);
-  Symbol *s = allocz(sizeof *s);
+  Symbol *s = allocx(sizeof *s);
   s->decl = n;
   s->next = env;
   env = s;
@@ -55,7 +55,7 @@ static Type call(Node *n) {
         want = pointer_type(U8);
       Type type = check(arg, want);
       if (built->args[i] == UNKNOWN && (type == VOID || pointee(type)))
-        error(arg->tok, 1, "cannot print %s", typename_z(type));
+        error(arg->tok, 1, "cannot print %s", typename_x(type));
     }
     return built->result;
   }
@@ -77,7 +77,7 @@ static Type number(Node *n, Type want, bool negative) {
   if (signed_type(t))
     max = (max >> 1) + (negative ? 1u : 0u);
   if (errno || v > max || (negative && !signed_type(t)))
-    error(n->tok, 1, "literal out of range for %s", typename_z(t));
+    error(n->tok, 1, "literal out of range for %s", typename_x(t));
   n->value = v;
   return t;
 }
@@ -199,7 +199,7 @@ static Type infer(Node *n, Type want) {
     check(n->b, t);
     if (!integer(t) && !((n->kind == EQ || n->kind == NE) &&
                          (t == BOOL || t == CHAR || pointee(t))))
-      error(n->tok, 1, "invalid operator for %s", typename_z(t));
+      error(n->tok, 1, "invalid operator for %s", typename_x(t));
     return math ? t : BOOL;
   }
   }
@@ -210,7 +210,7 @@ static Type check(Node *n, Type want) {
     error(n->tok, 1, "aggregate values require an address");
   if (want && n->type != want)
     error(n->tok, 1, "incompatible types. Expected %s, found %s.",
-          typename_z(want), typename_z(n->type));
+          typename_x(want), typename_x(n->type));
   return n->type;
 }
 static void allocate_slots(Node *n, int slots) {
@@ -297,6 +297,17 @@ static void check_foreign_type(Type type, Token *at) {
   if (type == STR || aggregate(type))
     error(at, 1, "foreign signatures require scalar C-compatible types");
 }
+static bool conflicts_with_output_symbol(Node *program, const char *name) {
+  if (strncmp(name, "x_", 2))
+    return false;
+  if (target == X86_64_TARNIX)
+    return !strncmp(name, "x_module_", 9);
+  for (Node *n = program; n; n = n->next)
+    if (n->kind == FUNC && !n->external && !strcmp(n->tok->text, name + 2))
+      return true;
+  return false;
+}
+
 void analyze(Node *program, bool require_entry, Target requested_target) {
   target = requested_target;
   env = NULL;
@@ -307,8 +318,9 @@ void analyze(Node *program, bool require_entry, Target requested_target) {
       error(n->tok, 1, "aggregate must be passed by pointer");
     if (n->external) {
       const char *name = n->tok->text;
-      if (!strncmp(name, "z_", 2) || !strncmp(name, "__zrt_", 6) ||
-          !strncmp(name, "__zmod_", 7) || !strcmp(name, "_start"))
+      if (conflicts_with_output_symbol(program, name) ||
+          !strncmp(name, "__xrt_", 6) || !strncmp(name, "__xmod_", 7) ||
+          !strcmp(name, "_start"))
         error(n->tok, 5, "foreign name conflicts with a compiler symbol");
       check_foreign_type(n->type, n->tok);
     }

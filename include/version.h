@@ -1,2 +1,2 @@
 #pragma once
-#define Z_VERSION "1.0.0"
+#define X_VERSION "1.0.0"

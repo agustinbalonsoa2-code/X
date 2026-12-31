@@ -47,16 +47,16 @@ def run_image(emulator, image):
 
         def issue(line, expected):
             vm.stdin.write(line)
-            response = read_until(b"z> ")
+            response = read_until(b"x> ")
             if expected not in response:
                 raise AssertionError(f"Expected {expected!r} in {response!r}")
 
         try:
-            startup = read_until(b"z> ")
-            assert b"Z boot console\r\n" in startup, startup
+            startup = read_until(b"x> ")
+            assert b"X boot console\r\n" in startup, startup
             issue(b"help\r", b"help  version  echo TEXT  clear  halt\r\n")
-            issue(b"version\r\n", b"Z 1.0.0 (x86_64-none)\r\n")
-            issue(b"echo hello Z\n", b"\r\nhello Z\r\n")
+            issue(b"version\r\n", b"X 1.0.0 (x86_64-none)\r\n")
+            issue(b"echo hello X\n", b"\r\nhello X\r\n")
             issue(b"echo aX\x7fb\r", b"\r\nab\r\n")
             issue(b"clear\r", b"\x1b[2J\x1b[H")
             issue(b"missing\r", b"Unknown command\r\n")

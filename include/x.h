@@ -50,7 +50,7 @@ struct Token {
   Token *next;
   const Source *source;
 };
-void *allocz(size_t n);
+void *allocx(size_t n);
 _Noreturn void error(Token *t, int code, const char *fmt, ...);
 Source *read_source(const char *path);
 Token *tokenize(const Source *source);
@@ -94,7 +94,7 @@ const Builtin *builtin(const char *name);
 Type pointer_type(Type item);
 Type pointee(Type type);
 Type parse_type(Token *t);
-const char *typename_z(Type t);
+const char *typename_x(Type t);
 bool integer(Type t);
 bool signed_type(Type t);
 int bits(Type t);
@@ -126,6 +126,7 @@ struct Node {
 Node *node(int kind, Token *tok);
 typedef Node *(*ImportLoader)(Token *name);
 Node *parse(Token *tokens, ImportLoader import);
+bool source_path_supported(const char *path);
 Node *load_program(const char *path);
 void protect_sources(const char *output);
 typedef enum { X86_64_LINUX, X86_64_NONE, X86_64_TARNIX } Target;

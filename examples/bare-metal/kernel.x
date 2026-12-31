@@ -56,10 +56,10 @@ func matches(line: *[128]u8, length: i32, command: str): bool {
 func kernel_main(): void {
     var line: [128]u8;
     var skip_lf: bool = false;
-    console_write("Z boot console\r\n");
+    console_write("X boot console\r\n");
     console_write("Type help for commands.\r\n");
     while true {
-        console_write("z> ");
+        console_write("x> ");
         var length: i32 = read_line(&line, &skip_lf);
         if length < 0 {
             console_write("Line too long\r\n");
@@ -68,7 +68,7 @@ func kernel_main(): void {
         } else if matches(&line, length, "help") {
             console_write("help  version  echo TEXT  clear  halt\r\n");
         } else if matches(&line, length, "version") {
-            console_write("Z 1.0.0 (x86_64-none)\r\n");
+            console_write("X 1.0.0 (x86_64-none)\r\n");
         } else if matches(&line, length, "clear") {
             console_write("\r\n");
             serial_write(27);

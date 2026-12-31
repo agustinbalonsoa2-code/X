@@ -1,4 +1,4 @@
-#include "z.h"
+#include "x.h"
 
 static const char *names[] = {"unknown", "i8",   "i16",  "i32", "i64",
                               "u8",      "u16",  "u32",  "u64", "isize",
@@ -24,14 +24,14 @@ static Compound *info(Type type) {
   return p;
 }
 static Compound *compound(CompoundKind kind) {
-  Compound *p = allocz(sizeof *p);
+  Compound *p = allocx(sizeof *p);
   p->id = ++last_id;
   p->kind = kind;
   p->next = compounds;
   compounds = p;
   return p;
 }
-const char *typename_z(Type type) {
+const char *typename_x(Type type) {
   Compound *p = info(type);
   return p ? p->name : names[type];
 }
@@ -52,8 +52,8 @@ Type pointer_type(Type item) {
   for (Compound *p = compounds; p; p = p->next)
     if (p->kind == POINTER_TYPE && p->item == item)
       return p->id;
-  const char *target = typename_z(item);
-  char *name = allocz(strlen(target) + 2);
+  const char *target = typename_x(item);
+  char *name = allocx(strlen(target) + 2);
   name[0] = '*';
   strcpy(name + 1, target);
   Compound *p = compound(POINTER_TYPE);
@@ -79,9 +79,9 @@ Type array_type(Type item, int length, Token *where) {
   for (Compound *p = compounds; p; p = p->next)
     if (p->kind == ARRAY_TYPE && p->item == item && p->length == length)
       return p->id;
-  const char *element = typename_z(item);
+  const char *element = typename_x(item);
   size_t capacity = strlen(element) + 16;
-  char *name = allocz(capacity);
+  char *name = allocx(capacity);
   snprintf(name, capacity, "[%d]%s", length, element);
   Compound *p = compound(ARRAY_TYPE);
   p->item = item;

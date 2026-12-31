@@ -1,7 +1,5 @@
 # Pointers, arrays and structures
 
-<img src="../assets/z-logo.png" alt="Official Z Programming Language logo" width="96">
-
 ```z
 struct Sample {
     readings: [3]i16;

@@ -9,12 +9,12 @@ import tempfile
 
 def main():
     compiler = Path(sys.argv[1]).resolve()
-    fixtures = tuple(Path(path).read_bytes() for path in ("examples/count.z", "examples/hex.z"))
+    fixtures = tuple(Path(path).read_bytes() for path in ("examples/count.x", "examples/hex.x"))
     generator = random.Random(100)
     edits = b"{}();:[]=*!&|,+-./0123456789ab\xff\x00\n"
     total = 400
     with tempfile.TemporaryDirectory(dir="build") as directory:
-        path = Path(directory, "mutated.z")
+        path = Path(directory, "mutated.x")
         for case in range(total):
             data = generator.choice(fixtures)
             for _ in range(generator.randrange(1, 6)):
@@ -27,7 +27,7 @@ def main():
                                     capture_output=True, env={**os.environ, "LC_ALL": "C"})
             if result.returncode == 0 and not result.stderr:
                 continue
-            if result.returncode != 1 or not result.stderr.startswith(b"error[Z"):
+            if result.returncode != 1 or not result.stderr.startswith(b"error[X"):
                 raise RuntimeError(f"Unexpected result in case {case}: {result.returncode}, "
                                    f"{result.stderr[:600]!r}")
     print(f"{total} source mutations checked without crashes or hangs")

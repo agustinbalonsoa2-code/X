@@ -1,7 +1,7 @@
 bits 64
 default rel
 global kernel_entry, serial_read, serial_write
-extern z_kernel_main, bss_start, bss_end
+extern x_kernel_main, bss_start, bss_end
 
 section .text.boot
 kernel_entry:
@@ -12,7 +12,7 @@ kernel_entry:
     xor eax, eax
     rep stosb
     call serial_init
-    call z_kernel_main
+    call x_kernel_main
 
     ; Optional QEMU debug-exit device. Otherwise stop on the halted CPU.
     mov dx, 0xf4

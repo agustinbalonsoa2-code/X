@@ -1,112 +1,112 @@
 bits 64
 default rel
 global _start
-%ifdef Z_RUNTIME_OBJECT
-extern z_main
-global __zrt_rt_exit
-global __zrt_rt_bool
-global __zrt_rt_str
-global __zrt_rt_char
-global __zrt_rt_unsigned
-global __zrt_rt_signed
-global __zrt_signed_div
-global __zrt_rt_bounds
-global __zrt_write
-global __zrt_write_error
-global __zrt_read_byte
-global __zrt_read_file_byte
-global __zrt_put_byte
-global __zrt_str_len
-global __zrt_str_byte
-global __zrt_argc
-global __zrt_arg
-global __zrt_open_read
-global __zrt_create_file
-global __zrt_close_file
-global __zrt_read_block
-global __zrt_write_block
+%ifdef X_RUNTIME_OBJECT
+extern x_main
+global __xrt_rt_exit
+global __xrt_rt_bool
+global __xrt_rt_str
+global __xrt_rt_char
+global __xrt_rt_unsigned
+global __xrt_rt_signed
+global __xrt_signed_div
+global __xrt_rt_bounds
+global __xrt_write
+global __xrt_write_error
+global __xrt_read_byte
+global __xrt_read_file_byte
+global __xrt_put_byte
+global __xrt_str_len
+global __xrt_str_byte
+global __xrt_argc
+global __xrt_arg
+global __xrt_open_read
+global __xrt_create_file
+global __xrt_close_file
+global __xrt_read_block
+global __xrt_write_block
 %endif
 section .rodata
-__zrt_newline: db 10
-__zrt_yes: dq 4
+__xrt_newline: db 10
+__xrt_yes: dq 4
      db 116,114,117,101
-__zrt_no: dq 5
+__xrt_no: dq 5
     db 102,97,108,115,101
 section .bss
 align 8
-__zrt_arg_count: resq 1
-__zrt_argv: resq 1
-__zrt_arg_cache: resq 1
+__xrt_arg_count: resq 1
+__xrt_argv: resq 1
+__xrt_arg_cache: resq 1
 section .text
 _start:
     cld
     mov rax, [rsp]
-    mov [__zrt_arg_count], rax
+    mov [__xrt_arg_count], rax
     lea rax, [rsp+8]
-    mov [__zrt_argv], rax
-    call z_main
+    mov [__xrt_argv], rax
+    call x_main
     mov edi, eax
-__zrt_rt_exit:
+__xrt_rt_exit:
     mov eax, 60
     syscall
     ud2
 
 ; Write all bytes at rsi, retrying interrupted writes.
-__zrt_write_all:
+__xrt_write_all:
     mov edi, 1
-__zrt_write_all_to_fd:
+__xrt_write_all_to_fd:
     test rdx, rdx
     jz .done
     mov eax, 1
     syscall
     cmp rax, -4
-    je __zrt_write_all_to_fd
+    je __xrt_write_all_to_fd
     test rax, rax
     jg .advance
     mov edi, 1
-    jmp __zrt_rt_exit
+    jmp __xrt_rt_exit
 .advance:
     add rsi, rax
     sub rdx, rax
-    jmp __zrt_write_all_to_fd
+    jmp __xrt_write_all_to_fd
 .done:
     ret
 
-__zrt_rt_bool:
+__xrt_rt_bool:
     test rdi, rdi
-    lea rdi, [__zrt_yes]
-    lea rax, [__zrt_no]
+    lea rdi, [__xrt_yes]
+    lea rax, [__xrt_no]
     cmovz rdi, rax
-__zrt_rt_str:
+__xrt_rt_str:
     test rdi, rdi
     jz .newline
     mov rdx, [rdi]
     lea rsi, [rdi+8]
     sub rsp, 8
-    call __zrt_write_all
+    call __xrt_write_all
     add rsp, 8
 .newline:
-    lea rsi, [__zrt_newline]
+    lea rsi, [__xrt_newline]
     mov edx, 1
-    jmp __zrt_write_all
+    jmp __xrt_write_all
 
-__zrt_rt_char:
+__xrt_rt_char:
     mov [rsp-2], dil
     mov byte [rsp-1], 10
     lea rsi, [rsp-2]
     mov edx, 2
-    jmp __zrt_write_all
+    jmp __xrt_write_all
 
 ; Format backwards into the System V red zone.
-__zrt_rt_unsigned:
+__xrt_rt_unsigned:
     xor r8d, r8d
-    jmp __zrt_digits
-__zrt_rt_signed:
+    jmp __xrt_digits
+__xrt_rt_signed:
     mov r8, rdi
     test rdi, rdi
-    jns __zrt_digits
+    jns __xrt_digits
     neg rdi
-__zrt_digits:
+__xrt_digits:
     mov rax, rdi
     mov ecx, 10
     lea rsi, [rsp-1]
@@ -126,9 +126,9 @@ __zrt_digits:
 .output:
     mov rdx, rsp
     sub rdx, rsi
-    jmp __zrt_write_all
+    jmp __xrt_write_all
 
-__zrt_signed_div:
+__xrt_signed_div:
     cmp rcx, -1
     jne .divide
     neg rax
@@ -139,28 +139,28 @@ __zrt_signed_div:
     idiv rcx
     ret
 
-__zrt_rt_bounds:
+__xrt_rt_bounds:
     mov edi, 70
-    jmp __zrt_rt_exit
+    jmp __xrt_rt_exit
 
-__zrt_write:
+__xrt_write:
     mov eax, 1
-    jmp __zrt_write_str
-__zrt_write_error:
+    jmp __xrt_write_str
+__xrt_write_error:
     mov eax, 2
-__zrt_write_str:
+__xrt_write_str:
     test rdi, rdi
     jz .done
     mov rdx, [rdi]
     lea rsi, [rdi+8]
     mov edi, eax
-    jmp __zrt_write_all_to_fd
+    jmp __xrt_write_all_to_fd
 .done:
     ret
 
-__zrt_read_byte:
+__xrt_read_byte:
     xor edi, edi
-__zrt_read_file_byte:
+__xrt_read_file_byte:
     lea rsi, [rsp-1]
     mov edx, 1
 .retry:
@@ -180,14 +180,14 @@ __zrt_read_file_byte:
     mov rax, -2
     ret
 
-__zrt_put_byte:
+__xrt_put_byte:
     cmp rdi, 255
     ja .invalid
     sub rsp, 8
     mov [rsp], dil
     mov rsi, rsp
     mov edx, 1
-    call __zrt_write_all
+    call __xrt_write_all
     add rsp, 8
     mov eax, 1
     ret
@@ -195,7 +195,7 @@ __zrt_put_byte:
     xor eax, eax
     ret
 
-__zrt_str_len:
+__xrt_str_len:
     xor eax, eax
     test rdi, rdi
     jz .done
@@ -203,7 +203,7 @@ __zrt_str_len:
 .done:
     ret
 
-__zrt_str_byte:
+__xrt_str_byte:
     test rdi, rdi
     jz .outside
     cmp rsi, [rdi]
@@ -214,30 +214,30 @@ __zrt_str_byte:
     mov rax, -1
     ret
 
-__zrt_argc:
-    mov rax, [__zrt_arg_count]
+__xrt_argc:
+    mov rax, [__xrt_arg_count]
     ret
 
-; Copy each requested argument into immutable Z string storage once.
-__zrt_arg:
-    cmp rdi, [__zrt_arg_count]
+; Copy each requested argument into immutable X string storage once.
+__xrt_arg:
+    cmp rdi, [__xrt_arg_count]
     jae .outside
     push rbx
     push r12
     push r13
     mov rbx, rdi
-    mov rax, [__zrt_arg_cache]
+    mov rax, [__xrt_arg_cache]
     test rax, rax
     jnz .cache_ready
-    mov rsi, [__zrt_arg_count]
+    mov rsi, [__xrt_arg_count]
     shl rsi, 3
-    call __zrt_alloc
-    mov [__zrt_arg_cache], rax
+    call __xrt_alloc
+    mov [__xrt_arg_cache], rax
 .cache_ready:
     mov rax, [rax+rbx*8]
     test rax, rax
     jnz .done
-    mov r12, [__zrt_argv]
+    mov r12, [__xrt_argv]
     mov r12, [r12+rbx*8]
     xor r13d, r13d
 .count:
@@ -247,13 +247,13 @@ __zrt_arg:
     jmp .count
 .copy:
     lea rsi, [r13+8]
-    call __zrt_alloc
+    call __xrt_alloc
     mov [rax], r13
     mov rcx, r13
     mov rsi, r12
     lea rdi, [rax+8]
     rep movsb
-    mov rdx, [__zrt_arg_cache]
+    mov rdx, [__xrt_arg_cache]
     mov [rdx+rbx*8], rax
 .done:
     pop r13
@@ -265,7 +265,7 @@ __zrt_arg:
     ret
 
 ; Reserve zeroed anonymous storage. The process owns it until exit.
-__zrt_alloc:
+__xrt_alloc:
     xor edi, edi
     mov edx, 3
     mov r10d, 34
@@ -278,16 +278,16 @@ __zrt_alloc:
     ret
 .failed:
     mov edi, 1
-    jmp __zrt_rt_exit
+    jmp __xrt_rt_exit
 
-__zrt_open_read:
+__xrt_open_read:
     mov r8d, 0x80000             ; O_CLOEXEC | O_RDONLY
     xor r10d, r10d
-    jmp __zrt_open_path
-__zrt_create_file:
+    jmp __xrt_open_path
+__xrt_create_file:
     mov r8d, 0x800c1             ; O_CLOEXEC | O_EXCL | O_CREAT | O_WRONLY
     mov r10d, 0o666
-__zrt_open_path:
+__xrt_open_path:
     test rdi, rdi
     jz .invalid
     mov rdx, [rdi]
@@ -322,7 +322,7 @@ __zrt_open_path:
     mov rax, -1
     ret
 
-__zrt_close_file:
+__xrt_close_file:
     mov eax, 3
     syscall
     test rax, rax
@@ -331,12 +331,12 @@ __zrt_close_file:
     ret
 
 ; A single successful transfer can be shorter than the requested count.
-__zrt_read_block:
+__xrt_read_block:
     xor r8d, r8d
-    jmp __zrt_transfer
-__zrt_write_block:
+    jmp __xrt_transfer
+__xrt_write_block:
     mov r8d, 1
-__zrt_transfer:
+__xrt_transfer:
     test edx, edx
     js .failed
     mov edx, edx

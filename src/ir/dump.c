@@ -1,4 +1,4 @@
-#include "z.h"
+#include "x.h"
 #include <inttypes.h>
 static const char *opname(int op) {
   switch (op) {
@@ -28,7 +28,7 @@ static const char *opname(int op) {
 void dump_ir(FILE *out, Inst *ir) {
   for (Inst *i = ir; i; i = i->next) {
     int d = i->dst, x = i->x, y = i->y;
-    const char *t = typename_z(i->type);
+    const char *t = typename_x(i->type);
     switch (i->op) {
     case FRAME:
       fprintf(out, "func %s -> %s slots %d\n", i->token->text, t, d);

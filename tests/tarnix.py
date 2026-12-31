@@ -1,4 +1,4 @@
-"""Link a Z module into a temporary Tarnix checkout and boot its BIOS image."""
+"""Link an X module into a temporary Tarnix checkout and boot its BIOS image."""
 import argparse
 import json
 from pathlib import Path
@@ -23,26 +23,26 @@ def build_copy(source, work, module, log_path):
     shutil.copyfile(source / "Makefile", work / "Makefile")
     build = work / "build"
     build.mkdir()
-    shutil.copyfile(module, build / "zhello.o")
+    shutil.copyfile(module, build / "xhello.o")
 
     main = work / "kernel/core/main.c"
     replace_once(main, '#include "kernel_module.h"',
                  '#include "kernel_module.h"\n'
                  '#include <stddef.h>\n'
-                 '_Static_assert(KERNEL_MODULE_ABI == 1U, "Z module ABI version");\n'
-                 '_Static_assert(sizeof(struct kernel_module) == 24, "Z module ABI size");\n'
+                 '_Static_assert(KERNEL_MODULE_ABI == 1U, "X module ABI version");\n'
+                 '_Static_assert(sizeof(struct kernel_module) == 24, "X module ABI size");\n'
                  '_Static_assert(offsetof(struct kernel_module, abi) == 0 &&\n'
                  '               offsetof(struct kernel_module, name) == 8 &&\n'
                  '               offsetof(struct kernel_module, initialize) == 16,\n'
-                 '               "Z module ABI field layout");\n'
-                 'extern const struct kernel_module z_module_zhello;')
+                 '               "X module ABI field layout");\n'
+                 'extern const struct kernel_module x_module_xhello;')
     replace_once(main, '    if (!tasks_init())',
-                 '    if (!kernel_module_start(&z_module_zhello))\n'
-                 '        panic("Register the Z kernel module");\n'
+                 '    if (!kernel_module_start(&x_module_xhello))\n'
+                 '        panic("Register the X kernel module");\n'
                  '    if (!tasks_init())')
     makefile = work / "Makefile"
     replace_once(makefile, '$(BUILD)/kernel.elf: $(OBJECTS)',
-                 'OBJECTS += $(BUILD)/zhello.o\n\n$(BUILD)/kernel.elf: $(OBJECTS)')
+                 'OBJECTS += $(BUILD)/xhello.o\n\n$(BUILD)/kernel.elf: $(OBJECTS)')
     targets = re.findall(r"^VERSION\s*:?=\s*(\S+)\s*$", makefile.read_text(), re.M)
     if len(targets) != 1:
         raise RuntimeError("Could not identify the Tarnix version")
@@ -120,8 +120,8 @@ def boot(emulator, image, root):
                 return text if prompt.search(text) else None
 
             text = wait_for(vm, startup, "the Tarnix shell")
-            if "Z kernel module initialized." not in text:
-                raise AssertionError("Tarnix reached its shell without the Z initializer marker")
+            if "X kernel module initialized." not in text:
+                raise AssertionError("Tarnix reached its shell without the X initializer marker")
 
             if "QMP" not in qmp_read(vm, time.monotonic() + 4):
                 raise RuntimeError("Missing QEMU QMP greeting")
@@ -137,9 +137,9 @@ def boot(emulator, image, root):
                 return output if prompt.search(output) else None
 
             output = wait_for(vm, response, "lsmod response")
-            if "zhello" not in output.splitlines():
-                raise AssertionError(f"Z descriptor absent from lsmod: {output!r}")
-            print("Tarnix BIOS boot, Z initializer and lsmod registration passed")
+            if "xhello" not in output.splitlines():
+                raise AssertionError(f"X descriptor absent from lsmod: {output!r}")
+            print("Tarnix BIOS boot, X initializer and lsmod registration passed")
         except Exception:
             print(read_text(serial)[-4000:])
             print(read_text(errors)[-1000:])
@@ -156,7 +156,7 @@ if __name__ == "__main__":
     parser.add_argument("--qemu", default="qemu-system-x86_64")
     parser.add_argument("--log", type=Path, required=True)
     options = parser.parse_args()
-    with tempfile.TemporaryDirectory(prefix="z-tarnix-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="x-tarnix-") as tmp:
         root = Path(tmp)
         work = root / "src"
         work.mkdir()

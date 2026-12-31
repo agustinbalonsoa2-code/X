@@ -1,7 +1,10 @@
 /build/
+/xc
 /zc
 *.o
 *.ir
 /examples/*.asm
 /examples/hello
 /examples/count
+
+/private/

@@ -1,4 +1,4 @@
-#include "z.h"
+#include "x.h"
 #include <inttypes.h>
 static const char *const runtime[] = {
 #include "runtime.h"
@@ -31,7 +31,7 @@ static void invoke(FILE *f, Inst *i) {
   else if (i->op == BUILTIN_CALL)
     fprintf(f, "    call %s\n", runtime_symbol(i));
   else
-    fprintf(f, "    call z_%s\n", name);
+    fprintf(f, "    call x_%s\n", name);
   if (extra)
     fprintf(f, "    add rsp, %d\n", (extra + extra % 2) * 8);
 }
@@ -79,7 +79,7 @@ static void operation(FILE *f, Inst *i) {
   case '%':
     if (sign) {
       // Avoid the signed 64-bit MIN / -1 hardware exception.
-      fputs("    call __zrt_signed_div\n", f);
+      fputs("    call __xrt_signed_div\n", f);
     } else
       fputs("    xor edx, edx\n    div rcx\n", f);
     if (i->op == '%')
@@ -125,18 +125,18 @@ void generate(FILE *f, Inst *ir) {
     int d = i->dst, x = i->x;
     switch (i->op) {
     case FRAME:
-      fprintf(f, "z_%s:\n    push rbp\n    mov rbp, rsp\n    sub rsp, %d\n",
+      fprintf(f, "x_%s:\n    push rbp\n    mov rbp, rsp\n    sub rsp, %d\n",
               i->token->text, ((d + 1) / 2) * 16);
       continue;
     case LABEL:
-      fprintf(f, "__zrt_L%d:\n", d);
+      fprintf(f, "__xrt_L%d:\n", d);
       continue;
     case JUMP:
-      fprintf(f, "    jmp __zrt_L%d\n", d);
+      fprintf(f, "    jmp __xrt_L%d\n", d);
       continue;
     case JZ:
     case JNZ:
-      fprintf(f, "    cmp qword [rbp-%d], 0\n    %s __zrt_L%d\n", 8 * x,
+      fprintf(f, "    cmp qword [rbp-%d], 0\n    %s __xrt_L%d\n", 8 * x,
               i->op == JZ ? "je" : "jne", d);
       continue;
     case RETURN:
@@ -168,7 +168,7 @@ void generate(FILE *f, Inst *ir) {
     case INDEX:
       fprintf(f,
               "    mov rax, [rbp-%d]\n    mov rcx, [rbp-%d]\n"
-              "    cmp rcx, %" PRIu64 "\n    jae __zrt_rt_bounds\n"
+              "    cmp rcx, %" PRIu64 "\n    jae __xrt_rt_bounds\n"
               "    imul rcx, %d\n    add rax, rcx\n",
               8 * x, 8 * i->y, i->value, type_size(i->type));
       break;
@@ -209,10 +209,10 @@ void generate(FILE *f, Inst *ir) {
       break;
     case STRING: {
       Token *t = i->token;
-      fprintf(f, "section .rodata\n__zrt_S%d: dq %zu\n", x, t->len);
+      fprintf(f, "section .rodata\n__xrt_S%d: dq %zu\n", x, t->len);
       for (size_t j = 0; j < t->len; j++)
         fprintf(f, "    db %u\n", (unsigned char)t->text[j]);
-      fprintf(f, "section .text\n    lea rax, [__zrt_S%d]\n", x);
+      fprintf(f, "section .text\n    lea rax, [__xrt_S%d]\n", x);
       break;
     }
     default:

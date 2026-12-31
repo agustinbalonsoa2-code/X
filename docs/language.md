@@ -1,6 +1,4 @@
-# Z language specification 1.0.0
-
-<img src="../assets/z-logo.png" alt="Official Z Programming Language logo" width="96">
+# X language specification 1.0.0
 
 A program consists of top-level imports, functions, structures and literal constants. An executable program must define exactly one `func main(): i32`. A relocatable object can be compiled from source without an entry function. Its return value is passed to Linux as the exit status. The shell observes the low eight bits.
 
@@ -61,7 +59,7 @@ Top-level constant initializers must be literals, optionally negated for signed 
 
 ## Source modules
 
-Use `import "relative/path.z";` at the top level. Paths resolve relative to the canonical location of the importing file. Each canonical file loads once, including through transitive imports. An import cycle is a compile-time error. All files contribute functions, constants and types to a shared namespace. Place imports before code that uses their structure types. The combined program must contain exactly one entry function.
+Use `import "relative/path.x";` at the top level. Legacy extension handling is described in the [migration guide](migration.md). Paths resolve relative to the canonical location of the importing file. Each canonical file loads once, including through transitive imports. An import cycle is a compile-time error. All files contribute functions, constants and types to a shared namespace. Place imports before code that uses their structure types. The combined program must contain exactly one entry function.
 
 ## Types and operators
 

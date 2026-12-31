@@ -1,23 +1,24 @@
 #include "version.h"
-#include "z.h"
+#include "x.h"
 #include <errno.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
 #include <unistd.h>
 static const char usage[] =
-    "Usage: zc --help | --version\n"
-    "       zc check FILE.z [--target=TARGET]\n"
-    "       zc run FILE.z [-- ARG ...]\n"
-    "       zc build FILE.z [-o OUTPUT] [--emit-asm] [--emit-ir] [-O0]\n"
-    "       zc object FILE.z [-o OUTPUT.o] [--emit-ir] [-O0] "
+    "Usage: xc --help | --version\n"
+    "       xc check FILE.x [--target=TARGET]\n"
+    "       xc run FILE.x [-- ARG ...]\n"
+    "       xc build FILE.x [-o OUTPUT] [--emit-asm] [--emit-ir] [-O0]\n"
+    "       xc object FILE.x [-o OUTPUT.o] [--emit-ir] [-O0] "
     "[--target=x86_64-none]\n"
-    "       zc object FILE.z --target=x86_64-tarnix --module-name NAME [-o "
+    "       xc object FILE.x --target=x86_64-tarnix --module-name NAME [-o "
     "OUTPUT.o]\n"
-    "       zc runtime -o OUTPUT.o\n"
+    "       xc runtime -o OUTPUT.o\n"
     "       Build with --backend=nasm to select the assembly backend.\n"
     "       Link C objects with repeatable --link-object FILE.o options.\n"
     "Build writes an executable beside the source by default.\n"
-    "Emission flags also save OUTPUT.asm and OUTPUT.ir.\n";
+    "Emission flags also save OUTPUT.asm and OUTPUT.ir.\n"
+    "Legacy .z sources are accepted during the transition to X.\n";
 static void fail(const char *what) {
   perror(what);
   exit(1);
@@ -48,7 +49,7 @@ static int launch(const char *path, char **args, bool search_path) {
 }
 static void run_tool(char **args) {
   if (launch(args[0], args, true)) {
-    fprintf(stderr, "zc: %s failed\n", args[0]);
+    fprintf(stderr, "xc: %s failed\n", args[0]);
     exit(1);
   }
 }
@@ -61,7 +62,7 @@ enum {
   TEMP_COUNT
 };
 static char *tmp[TEMP_COUNT];
-static char run_dir[] = "/tmp/zc-run.XXXXXX";
+static char run_dir[] = "/tmp/xc-run.XXXXXX";
 static bool have_run_dir;
 static void cleanup(void) {
   for (int j = 0; j < TEMP_COUNT; j++)
@@ -116,7 +117,7 @@ static void check_destination(const char *path) {
   struct stat entry;
   if (lstat(path, &entry) == 0) {
     if (!S_ISREG(entry.st_mode) && !S_ISLNK(entry.st_mode)) {
-      fprintf(stderr, "zc: expected a regular output file at '%s'\n", path);
+      fprintf(stderr, "xc: expected a regular output file at '%s'\n", path);
       exit(1);
     }
   } else if (errno != ENOENT) {
@@ -133,7 +134,7 @@ static void protect_inputs(const char *output, char **objects, size_t count) {
     struct stat input;
     if (!stat(objects[j], &input) && target.st_dev == input.st_dev &&
         target.st_ino == input.st_ino) {
-      fprintf(stderr, "zc: refusing to overwrite link input '%s'\n",
+      fprintf(stderr, "xc: refusing to overwrite link input '%s'\n",
               objects[j]);
       exit(1);
     }
@@ -153,7 +154,7 @@ static bool valid_module_name(const char *name) {
 int main(int argc, char **argv) {
   char **objects = NULL;
   if (argc == 2 && !strcmp(argv[1], "--version")) {
-    puts("Z Compiler " Z_VERSION "\nTarget: x86_64-linux");
+    puts("X Compiler " X_VERSION "\nTarget: x86_64-linux");
     return 0;
   }
   if (argc == 2 && !strcmp(argv[1], "--help")) {
@@ -181,8 +182,11 @@ int main(int argc, char **argv) {
     goto invalid;
   char *src = argv[2], *out = NULL;
   size_t len = strlen(src);
-  if (len <= 2 || strcmp(src + len - 2, ".z"))
+  if (!source_path_supported(src)) {
+    fputs("xc: expected a .x source file (legacy .z is also accepted)\n",
+          stderr);
     goto invalid;
+  }
   objects = calloc((size_t)argc, sizeof *objects);
   if (!objects)
     fail("calloc");
@@ -209,7 +213,7 @@ int main(int argc, char **argv) {
       module_name = argv[++j];
       if (!valid_module_name(module_name)) {
         fputs(
-            "zc: module name must be an ASCII identifier of at most 63 bytes\n",
+            "xc: module name must be an ASCII identifier of at most 63 bytes\n",
             stderr);
         goto invalid;
       }
@@ -234,7 +238,7 @@ int main(int argc, char **argv) {
       goto invalid;
   }
   if (object_only && (target == X86_64_TARNIX) != (module_name != NULL)) {
-    fputs("zc: --module-name is required for x86_64-tarnix objects only\n",
+    fputs("xc: --module-name is required for x86_64-tarnix objects only\n",
           stderr);
     goto invalid;
   }

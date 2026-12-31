@@ -1,4 +1,4 @@
-#include "z.h"
+#include "x.h"
 #include <ctype.h>
 static int keyword(const char *s) {
   static const struct {
@@ -21,7 +21,7 @@ static int keyword(const char *s) {
 static Token *scan(const Source *source, size_t *cursor) {
   const char *s = source->text;
   size_t i = *cursor;
-  Token *t = allocz(sizeof *t);
+  Token *t = allocx(sizeof *t);
   t->source = source;
   for (;;) {
     while (isspace((unsigned char)s[i]))
@@ -86,7 +86,7 @@ static Token *scan(const Source *source, size_t *cursor) {
     error(t, 2, "token exceeds 4096 bytes");
   if (t->kind == ID && n > 255)
     error(t, 2, "identifier exceeds 255 bytes");
-  t->text = allocz(n + 1);
+  t->text = allocx(n + 1);
   if (t->kind == STRING || t->kind == CHARACTER) {
     for (size_t j = t->pos + 1; j < i - 1; j++) {
       char ch = s[j];

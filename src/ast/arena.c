@@ -1,4 +1,4 @@
-#include "z.h"
+#include "x.h"
 #include <stddef.h>
 
 // Tokens, nodes, symbols and instructions share one compilation lifetime.
@@ -8,7 +8,7 @@ typedef struct Block {
   max_align_t data[2048];
 } Block;
 static Block *blocks;
-void *allocz(size_t n) {
+void *allocx(size_t n) {
   size_t units = (n + sizeof(max_align_t) - 1) / sizeof(max_align_t);
   if (units > 2048) {
     fprintf(stderr, "Allocation too large\n");

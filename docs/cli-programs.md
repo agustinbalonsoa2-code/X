@@ -1,13 +1,11 @@
 # Command-line programs
 
-<img src="../assets/z-logo.png" alt="Official Z Programming Language logo" width="96">
-
-Run a Z program with `zc run source.z -- argument1 argument2`. This compiles a native executable in a temporary directory, runs it with the current working directory and inherited input and output streams, then removes the files. To keep an executable, use `zc build`.
+Run a X program with `xc run source.x -- argument1 argument2`. This compiles a native executable in a temporary directory, runs it with the current working directory and inherited input and output streams, then removes the files. To keep an executable, use `xc build`.
 
 | Function | Result |
 | --- | --- |
 | `argc(): usize` | Argument count including index zero |
-| `arg(index: usize): str` | Argument bytes. Index zero is the source path under `zc run` and the invocation name in a built executable. An out-of-range index returns an empty string |
+| `arg(index: usize): str` | Argument bytes. Index zero is the source path under `xc run` and the invocation name in a built executable. An out-of-range index returns an empty string |
 | `str_len(value: str): usize` | Number of bytes |
 | `str_byte(value: str, index: usize): i32` | Byte 0–255, or -1 for an out-of-range index |
 | `write(value: str): void` | Writes bytes to stdout without adding a newline |
@@ -23,8 +21,8 @@ Run a Z program with `zc run source.z -- argument1 argument2`. This compiles a n
 
 `print` appends a newline, and `exit` terminates the process. Output failures terminate with status 1 if the Linux syscall reports the failure. The runtime caches argument strings until process exit. Byte I/O issues one transfer per byte. Block I/O can transfer a full buffer in one operation. Both block functions reject negative counts. Pass a buffer with at least count accessible bytes beginning at the supplied pointer. Short transfers can occur, and callers should handle them. The standard library's `copy_stream` handles short writes and leaves both descriptors open.
 
-[copy-file.z](../examples/copy-file.z) copies to a new destination, with errors written to stderr. If an I/O error occurs after creation, a partial destination can remain.
+[copy-file.x](../examples/copy-file.x) copies to a new destination, with errors written to stderr. If an I/O error occurs after creation, a partial destination can remain.
 
-The [hex viewer](../examples/hex.z) formats bytes as lowercase hexadecimal in rows of 16. With no argument it reads stdin. With a path it reads that file.
+The [hex viewer](../examples/hex.x) formats bytes as lowercase hexadecimal in rows of 16. With no argument it reads stdin. With a path it reads that file.
 
-The [text module](../std/text.z) includes byte-string equality and checked signed decimal conversion. See [inspect.z](../examples/inspect.z) for argument parsing, [copy.z](../examples/copy.z) for standard streams and [count-lines.z](../examples/count-lines.z) for read-only files.
+The [text module](../std/text.x) includes byte-string equality and checked signed decimal conversion. See [inspect.x](../examples/inspect.x) for argument parsing, [copy.x](../examples/copy.x) for standard streams and [count-lines.x](../examples/count-lines.x) for read-only files.

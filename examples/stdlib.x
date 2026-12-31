@@ -1,5 +1,5 @@
-import "../std/integers.z";
-import "../std/bits.z";
+import "../std/integers.x";
+import "../std/bits.x";
 
 func main(): i32 {
     print(clamp_i32(120, 0, 100));

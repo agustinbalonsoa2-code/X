@@ -7,6 +7,6 @@ func log_message(text: str): void {
 }
 
 func module_init(): bool {
-    log_message("Z kernel module initialized.\n");
+    log_message("X kernel module initialized.\n");
     return true;
 }

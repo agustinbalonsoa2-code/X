@@ -1,8 +1,8 @@
-#include "z.h"
+#include "x.h"
 static Inst *tail;
 static int label, peak;
 static Inst *emit(int op, Type t, int dst, int x, int y) {
-  Inst *i = allocz(sizeof *i);
+  Inst *i = allocx(sizeof *i);
   i->op = op;
   i->type = t;
   i->dst = dst;
@@ -172,7 +172,7 @@ static void lower_body(Node *b, int d, LoopLabels loop) {
   }
 }
 Inst *lower(Node *program) {
-  Inst *head = allocz(sizeof *head);
+  Inst *head = allocx(sizeof *head);
   tail = head;
   label = 0;
   for (Node *fn = program; fn; fn = fn->next)

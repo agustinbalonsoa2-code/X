@@ -57,8 +57,8 @@ static ElfSymbol *symbol(ElfObject *object, const char *name) {
   for (ElfSymbol *s = object->symbols; s; s = s->next)
     if (!strcmp(s->name, name))
       return s;
-  ElfSymbol *s = allocz(sizeof *s);
-  char *copy = allocz(strlen(name) + 1);
+  ElfSymbol *s = allocx(sizeof *s);
+  char *copy = allocx(strlen(name) + 1);
   strcpy(copy, name);
   s->name = copy;
   s->index = 2 + object->symbol_count++;
@@ -115,7 +115,7 @@ void elf_tarnix_module(ElfObject *object, const char *name,
   Bytes *data = &object->rodata;
   aligned(data, 8);
   char symbol_name[73];
-  snprintf(symbol_name, sizeof symbol_name, "z_module_%s", name);
+  snprintf(symbol_name, sizeof symbol_name, "x_module_%s", name);
   ElfSymbol *descriptor = symbol(object, symbol_name);
   descriptor->section = RODATA;
   descriptor->offset = data->size;
