@@ -1,0 +1,555 @@
+#!/bin/sh
+set -eu
+export LC_ALL=C
+dir=$(mktemp -d build/tests.XXXXXX)
+trap 'rm -rf "$dir"' EXIT
+zc=$PWD/zc
+cp examples/*.z "$dir/"
+cd "$dir"
+count=0
+passed() {
+    count=$((count+1))
+    echo "ok $count - $1"
+}
+run() {
+    status=0
+    "./$1" > actual || status=$?
+    test "$status" = "$2"
+    printf '%s' "$3" > expected
+    cmp expected actual
+    passed "$1"
+}
+reject() {
+    printf '%s\n' "$1" > invalid.z
+    status=0
+    "$zc" check invalid.z 2>err || status=$?
+    test "$status" = 1
+    grep -F 'error[Z' err >/dev/null
+    grep -F "$2" err >/dev/null
+    grep -F 'invalid.z:' err >/dev/null
+    grep -F '^' err >/dev/null
+    passed "reject $2"
+}
+test "$("$zc" --version)" = 'Z Compiler 0.6.1
+Target: x86_64-linux'
+"$zc" --help > help
+grep -q 'zc build' help
+passed CLI
+PATH=/nonexistent "$zc" check hello.z
+test ! -e hello
+passed check
+"$zc" build hello.z
+run hello 0 'Hello, Z!
+42
+'
+"$zc" build count.z -o counter --emit-ir --emit-asm
+grep -q 'call add' counter.ir
+grep -q 'call z_add' counter.asm
+run counter 0 '0
+1
+2
+three
+4
+'
+for exe in hello counter; do
+    readelf -h "$exe" > header
+    grep -q ELF64 header
+    grep -q 'X86-64' header
+    grep -q EXEC header
+    readelf -l "$exe" > segments
+    readelf -d "$exe" > dynamic
+    if grep -E 'INTERP|DYNAMIC' segments || grep -q NEEDED dynamic; then exit 1; fi
+    passed "static ELF64 $exe"
+done
+cat > math.z <<'Z'
+func main(): i32 {
+    print(2+3*4-5);
+    print((2+3)*4);
+    print(9-3-1);
+    print(-17/5);
+    print(-17%5);
+    print(!false && 2<3 && 3<=3 && 4>1 && 5>=5 && 1!=2 || false);
+    print(false && 1 / 0 == 1);
+    print(true || 1 / 0 == 1);
+    return 37;
+}
+Z
+"$zc" build math.z
+run math 37 '9
+20
+5
+-3
+-2
+true
+false
+true
+'
+cat > widths.z <<'Z'
+const MIN: i64 = -9223372036854775808;
+func main(): i32 {
+    var a:i8=127; var b:i16=-32768; var c:i32=-2147483648;
+    var d:u8=255; var e:u16=65535; var f:u32=4294967295;
+    var g:u64=18446744073709551615;
+    var h:usize=2; var i:isize=-1;
+    print(a+1); print(b); print(c); print(MIN); print(MIN / -1);
+    print(1+d); print(e); print(f); print(g); print(g / 2); print(g > 1);
+    print(h); print(i);
+    return 0;
+}
+Z
+"$zc" build widths.z
+run widths 0 '-128
+-32768
+-2147483648
+-9223372036854775808
+-9223372036854775808
+0
+65535
+4294967295
+18446744073709551615
+9223372036854775807
+true
+2
+-1
+'
+cat > calls.z <<'Z'
+func main(): i32 {
+    const a:i32=fact(5);
+    { var a:char='Z'; print(a); }
+    print(a);
+    print(sum(1,2,3,4,5,fact(3),7,8));
+    show("first\nsecond", true);
+    exit(23);
+}
+func fact(x:i32):i32 {
+    if x==0 { return 1; } else { return x * fact(x-1); }
+}
+func sum(a:i32,b:i32,c:i32,d:i32,e:i32,f:i32,g:i32,h:i32):i32 {
+    return a+b+c+d+e+f+g+h;
+}
+func show(s:str,ok:bool):void { if ok {print(s);} return; }
+Z
+"$zc" build calls.z -o 'with space'
+run 'with space' 23 'Z
+120
+36
+first
+second
+'
+reject 'func main():i32 { return 0 }' "expected ';'"
+reject 'func main():i32 { return "x"; }' 'Expected i32, found str'
+reject 'func main():i32 { const x:i32=0; x=1; return x; }' 'mutable'
+reject 'func main():i32 { {var x:i32=0;} return x; }' 'unknown name'
+reject 'func main():i32 { var x:i8=128; return 0; }' 'out of range'
+reject 'func main():i32 { if 1 {return 0;} return 1; }' 'Expected bool'
+reject 'func main():i32 { print(); return 1; }' 'one argument'
+reject 'func main():i32 { if false {return 1;} }' 'without returning'
+reject 'func main():i32 { main(1); return 0; }' 'wrong number'
+reject 'func main():i32 { var x:i8=1; var x:i8=2; return 0; }' 'duplicate'
+reject 'func main():i32 { return 0; } /*' 'unterminated comment'
+reject 'func main():i32 { print("abc' 'unterminated literal'
+reject 'func main():i32 { @ }' 'unexpected character'
+reject 'func main():i32 { return 1 +
+    ; }' 'invalid.z:2:5'
+reject 'func main():i32 { var x:f32=1; return 0; }' 'unknown type'
+reject 'func main():i32 { var x:u64=18446744073709551616; return 0; }' 'out of range'
+reject 'func main():i32 { return print(1); }' 'found void'
+reject 'func main():i32 { return 1; ' "expected '}'"
+reject 'func main():i32 { print("\q"); return 0; }' 'invalid escape'
+reject 'func main():i32 { return 1.5; }' 'expected identifier'
+reject "$(awk 'BEGIN {printf "func main():i32{return ";for(i=0;i<5000;i++)printf "("}')" 'nesting limit'
+reject "$(awk 'BEGIN {printf "func main():i32{return 1";for(i=0;i<5000;i++)printf "+1"}')" 'expression too deep'
+cat > bytes.z <<'Z'
+func main(): i32 {
+    print("a\0b");
+    print("");
+    print("Z ☀");
+    return 0;
+}
+Z
+"$zc" build bytes.z --emit-ir
+./bytes > actual
+printf 'a\000b\n\nZ ☀\n' > expected
+cmp expected actual
+test -s bytes.ir
+test ! -e bytes.asm
+passed "byte strings and standalone IR emission"
+cp hello.z original
+if "$zc" build hello.z -o hello.z 2>err; then exit 1; fi
+cmp original hello.z
+grep -q 'refusing to overwrite' err
+passed "source preservation"
+if PATH=/nonexistent "$zc" build hello.z -o missing 2>err; then exit 1; fi
+test ! -e missing
+grep -q nasm err
+passed "assembler failure"
+cat > bitwise.z <<'Z'
+func main(): i32 {
+    var x: u8 = 129;
+    print(1 | 2 ^ 3 & 6);
+    print(x << 9);
+    print(x >> 1);
+    print(-4 >> 1);
+    print(~x);
+    return 0;
+}
+Z
+"$zc" build bitwise.z
+run bitwise 0 '1
+2
+64
+-2
+126
+'
+reject 'func main():i32 { print(~true); return 0; }' 'integer operand'
+cat > pointer.z <<'Z'
+func write(dst: **i16): void { **dst = -24; }
+func main(): i32 {
+    var x: i16 = 2;
+    var p: *i16 = &x;
+    write(&p);
+    print(*p);
+    print(p == &x);
+    x = 9;
+    print(*p);
+    return 0;
+}
+Z
+"$zc" build pointer.z --emit-ir
+grep -q 'store i16' pointer.ir
+run pointer 0 '-24
+true
+9
+'
+reject 'func main():i32 { const v:i32=0; print(&v); return 0; }' 'mutable variable'
+reject 'func main():i32 { return *1; }' 'pointer to dereference'
+reject 'func main():i32 { var v:i32=0; var p:*u32=&v; return 0; }' 'Expected *u32, found *i32'
+cat > layout.z <<'Z'
+struct Link {
+    flag: u8;
+    number: i32;
+    next: *Link;
+    cells: [3]i16;
+    text: str;
+}
+func set(p: *[3]i16): void {
+    (*p)[1] = -4;
+}
+func main(): i32 {
+    var rows: [2]Link;
+    var i: i32 = 1;
+    rows[i].flag = 7;
+    rows[i].number = -100;
+    rows[0].next = &rows[i];
+    set(&rows[i].cells);
+    print((*rows[0].next).number);
+    print(rows[i].flag);
+    print(rows[i].cells[0]);
+    print(rows[i].cells[1]);
+    print(rows[i].text);
+    print(rows[0].number);
+    var narrow: i8 = -2;
+    var p: *i8 = &narrow;
+    *p = 5;
+    print(narrow);
+    return 0;
+}
+Z
+"$zc" build layout.z --emit-ir
+grep -q 'index_address' layout.ir
+run layout 0 '-100
+7
+0
+-4
+
+0
+5
+'
+for index in -1 2; do
+    printf 'func main(): i32 { var a: [2]i32; return a[%s]; }\n' "$index" > bounds.z
+    "$zc" build bounds.z
+    run bounds 70 ''
+done
+reject 'struct S { x: S; } func main(): i32 { return 0; }' 'complete value type'
+reject 'struct S { x: i32; x: u64; } func main(): i32 { return 0; }' 'duplicate field'
+reject 'func main():i32 { var a:[0]i8; return 0; }' 'array length out of range'
+reject 'func main():i32 { var a:[1048576]i64; return 0; }' 'array is too large'
+reject 'func main():i32 { var a:[2]i32; return a[true]; }' 'index must be an integer'
+reject 'func f(a:[2]i32):void {} func main():i32 { return 0; }' 'passed by pointer'
+reject 'struct S{x:i32;} func main():i32{var s:S; return s.y;}' 'unknown field'
+mkdir -p modules/nested
+cat > modules/core.z <<'Z'
+struct Result { value:i32; }
+const MODULE_VALUE: i32 = 21;
+func twice(x:i32):i32 { return x * 2; }
+Z
+cat > modules/nested/helper.z <<'Z'
+import "../core.z";
+func answer(): i32 { return twice(MODULE_VALUE); }
+Z
+cat > modules.z <<'Z'
+import "modules/nested/helper.z";
+import "./modules/core.z";
+import "modules/types.z";
+func main(): i32 {
+    var answer_record: Result;
+    var tag: Tag;
+    tag.code = 7;
+    answer_record.value = answer();
+    print(answer_record.value);
+    print(tag.code);
+    return 0;
+}
+Z
+printf 'struct Tag { code:u8; }\n' > modules/types.z
+"$zc" check modules.z
+"$zc" build modules.z -o module-app
+run module-app 0 '42
+7
+'
+if "$zc" build modules.z -o modules/core.z 2>err; then exit 1; fi
+grep -q 'refusing to overwrite' err
+passed "imported source preservation"
+printf 'import "../modules.z";\n' > modules/types.z
+if "$zc" check modules.z 2>err; then exit 1; fi
+grep -F 'modules/types.z:1:' err >/dev/null
+grep -F 'cyclic import' err >/dev/null
+passed "module cycle diagnostic"
+printf 'struct Tag { code:u8; } func broken():i32 { return "wrong"; }\n' > modules/types.z
+if "$zc" check modules.z 2>err; then exit 1; fi
+grep -F 'modules/types.z:1:' err >/dev/null
+grep -F 'Expected i32, found str' err >/dev/null
+passed "imported source diagnostics"
+reject 'import "modules/missing.z"; func main():i32 { return 0; }' 'cannot resolve import'
+reject 'import "/tmp/module.z"; func main():i32 { return 0; }' 'relative .z import path'
+reject 'import "modules/a\0.z"; func main():i32 { return 0; }' 'relative .z import path'
+mkdir -p library-example std
+cp "${zc%/*}/examples/stdlib.z" library-example/
+cp "${zc%/*}"/std/*.z std/
+"$zc" build library-example/stdlib.z -o stdlib
+run stdlib 0 '100
+6
+8
+9223372036854775808
+'
+cat > library-edges.z <<'Z'
+import "std/integers.z";
+import "std/bits.z";
+func main(): i32 {
+    print(min_i32(-2147483648, 2147483647));
+    print(max_i32(-2147483648, 2147483647));
+    print(clamp_i32(0, 10, 2));
+    print(clamp_i32(5, 10, 2));
+    print(gcd_u64(0, 0));
+    print(gcd_u64(18446744073709551615, 0));
+    print(popcount_u64(0));
+    print(popcount_u64(18446744073709551615));
+    print(rotate_left_u64(9223372036854775808, 1));
+    print(rotate_left_u64(64, 64));
+    print(rotate_right_u64(64, 0));
+    print(rotate_right_u64(2, 65));
+    return 0;
+}
+Z
+"$zc" build library-edges.z
+run library-edges 0 '-2147483648
+2147483647
+2
+5
+0
+18446744073709551615
+0
+64
+1
+64
+64
+1
+'
+mkdir -p interop
+cp "${zc%/*}"/examples/interop/* interop/
+"${CC:-cc}" -std=c17 -Wall -Wextra -Werror -ffreestanding -fno-stack-protector -c interop/math.c -o 'interop/math object.o'
+"$zc" check interop/main.z
+if "$zc" build interop/main.z -o unresolved 2>err; then exit 1; fi
+test ! -e unresolved
+grep -q c_add err
+passed "unresolved foreign symbol"
+cat > interop/abi.c <<'C'
+#include <stdbool.h>
+#include <stdint.h>
+uint64_t c_abi(int8_t a, uint16_t b, int32_t c, bool d, int64_t e,
+               uint64_t f, int8_t g, uint32_t h, int16_t i) {
+  return a == -2 && b == 65000 && c == -90000 && d && e == -5 &&
+         f == 18446744073709551615ULL && g == -7 && h == 80000 && i == -9
+             ? f : 0;
+}
+C
+"${CC:-cc}" -std=c17 -Wall -Wextra -Werror -ffreestanding -fno-stack-protector -c interop/abi.c -o interop/abi.o
+sed -i '/func main()/i extern func c_abi(a:i8,b:u16,c:i32,d:bool,e:i64,f:u64,g:i8,h:u32,i:i16):u64;' interop/main.z
+sed -i '/return 0;/i\    print(c_negate(1));\n    print(c_abi(-2,65000,-90000,true,-5,18446744073709551615,-7,80000,-9));' interop/main.z
+"$zc" build interop/main.z -o c-interop --link-object 'interop/math object.o' --link-object interop/abi.o --emit-ir
+grep -q 'foreign call c_abi' c-interop.ir
+run c-interop 0 '42
+-9
+-1
+18446744073709551615
+'
+readelf -d c-interop > dynamic
+if grep -q NEEDED dynamic; then exit 1; fi
+passed "C interoperability stays static"
+cp 'interop/math object.o' original-object
+if "$zc" build interop/main.z -o 'interop/math object.o' --link-object 'interop/math object.o' 2>err; then exit 1; fi
+cmp 'interop/math object.o' original-object
+grep -q 'refusing to overwrite link input' err
+passed "link object preservation"
+reject 'extern func f(s:str):void; func main():i32{return 0;}' 'scalar C-compatible'
+reject 'extern func z_main():i32; func main():i32{return 0;}' 'conflicts with a compiler symbol'
+cat > folded.z <<'Z'
+func main(): i32 {
+    var byte: i8 = -(127 + 1);
+    print(byte);
+    print(2 + 3 * 4);
+    print(-6 < -3 && true);
+    return 0;
+}
+Z
+"$zc" build folded.z --emit-ir
+"$zc" build folded.z -o unfolded --emit-ir -O0
+run folded 0 '-128
+14
+true
+'
+run unfolded 0 '-128
+14
+true
+'
+grep -q 'i32 14' folded.ir
+grep -Fq '* i32' unfolded.ir
+if grep -Fq '* i32' folded.ir; then exit 1; fi
+passed "constant folding reduces IR"
+cp "${zc%/*}/examples/inspect.z" library-example/
+"$zc" run library-example/inspect.z -- -2147483648 > actual
+printf 'Parsed: -2147483648\n' > expected
+cmp expected actual
+test ! -e library-example/inspect
+passed "run passes arguments and leaves no executable"
+status=0
+"$zc" run library-example/inspect.z -- +2147483648 > actual || status=$?
+test "$status" = 2
+grep -Fq 'Expected a signed 32-bit decimal integer' actual
+passed "run propagates failure status"
+printf 'a\000b\377\r\n' > input
+"$zc" run copy.z < input > actual
+cmp input actual
+passed "binary stdin and stdout"
+cat > arguments.z <<'Z'
+import "std/text.z";
+func main(): i32 {
+    print(argc());
+    print(arg(0));
+    print(text_equal(arg(1), "two words"));
+    print(text_equal(arg(2), ""));
+    print(text_equal(arg(9), ""));
+    print(str_byte("a\0b", 1));
+    print(str_byte("x", 1));
+    print(arg(1));
+    print(put_byte(-1));
+    print(put_byte(256));
+    var result: i32 = 7;
+    print(parse_i32("-", &result));
+    print(parse_i32("a42", &result));
+    print(parse_i32("-2147483649", &result));
+    print(result);
+    print(parse_i32("+2147483647", &result));
+    print(result);
+    return 0;
+}
+Z
+"$zc" run arguments.z -- "two words" "" > actual
+printf '%s\n' 3 arguments.z true true true 0 -1 'two words' false false false false false 7 true 2147483647 > expected
+cmp expected actual
+passed "argument and text boundaries"
+reject 'func main():i32 { arg(true); return 0; }' 'Expected usize, found bool'
+reject 'func main():i32 { read_byte(1); return 0; }' 'expected 0 arguments'
+printf 'one\ntwo\000\n\377' > 'example file.txt'
+"$zc" run count-lines.z -- 'example file.txt' > actual
+printf '2\n' > expected
+cmp expected actual
+passed "read-only file with space and binary data"
+status=0
+"$zc" run count-lines.z -- 'missing file.txt' > actual || status=$?
+test "$status" = 1
+grep -Fq 'Unable to open file' actual
+passed "file open failure"
+cat > loops.z <<'Z'
+func main(): i32 {
+    var outer: i32 = 0;
+    var count: i32 = 0;
+    while outer < 3 {
+        outer = outer + 1;
+        var inner: i32 = 0;
+        while true {
+            inner = inner + 1;
+            if inner > 3 { break; }
+            if inner == 2 { continue; }
+            count = count + 1;
+        }
+        if outer == 2 { continue; }
+        print(outer);
+    }
+    print(count);
+    print(open_read("example file.txt\0suffix"));
+    print(read_file_byte(-1));
+    print(close_file(-1));
+    return 0;
+}
+Z
+"$zc" build loops.z
+run loops 0 '1
+3
+6
+-1
+-2
+false
+'
+reject 'func main():i32 { break; return 0; }' 'requires an enclosing loop'
+reject 'func main():i32 { continue; return 0; }' 'requires an enclosing loop'
+cp "${zc%/*}/std/io.z" std/
+cp copy-file.z library-example/
+{
+    printf 'first\000line\377\n'
+    dd if=/dev/zero bs=4096 count=3 2>/dev/null
+    printf 'last line\n'
+} > 'binary source'
+"$zc" run library-example/copy-file.z -- 'binary source' 'binary copy' > actual 2>err
+test ! -s actual
+test ! -s err
+cmp 'binary source' 'binary copy'
+passed "block copy preserves binary data"
+"$zc" run library-example/copy-file.z -- /dev/null empty-copy
+test ! -s empty-copy
+passed "block copy handles empty input"
+status=0
+"$zc" run library-example/copy-file.z -- empty-copy 'binary copy' > actual 2>err || status=$?
+test "$status" = 1
+test ! -s actual
+grep -Fq 'Could not create destination' err
+cmp 'binary source' 'binary copy'
+passed "block copy preserves existing destinations"
+cat > blockio.z <<'Z'
+import "std/io.z";
+func main(): i32 {
+    var byte: [1]u8;
+    if read_block(0, &byte[0], -1) != -1 { return 7; }
+    else if write_block(1, &byte[0], -1) != -1 { return 8; }
+    else if read_block(-1, &byte[0], 1) != -1 { return 9; }
+    else if write_block(-1, &byte[0], 1) != -1 { return 10; }
+    else if !copy_stream(0, 1) { return 11; }
+    else { return 0; }
+}
+Z
+"$zc" run blockio.z < 'binary source' > actual
+cmp 'binary source' actual
+passed "block I/O with stdin, stdout and invalid requests"
+reject 'func main():i32{var x:i32=0; return read_block(0,&x,1);}' 'Expected *u8, found *i32'
+reject "$(awk 'BEGIN {printf "func main():i32 { if false {} ";for(i=0;i<500;i++)printf "else if false {} ";printf "return 0;}"}')" 'nesting limit'
+echo "$count integration checks passed"

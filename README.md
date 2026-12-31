@@ -1,0 +1,74 @@
+# Z 0.6.1
+
+<img src="assets/z-logo.png" alt="Official Z Programming Language logo" width="160">
+
+Z is an open-source, statically typed systems programming language. Its first compiler, `zc`, translates Z source files into a native x86-64 Linux ELF executable. Generated programs use Linux system calls and require no libc, virtual machine or garbage collector.
+
+Z is independent of C^ and Tarnix Linux. Support for the independent Tarnix OS kernel is a future goal.
+
+## Build and run
+
+On x86-64 Arch Linux, use a C17 compiler (GCC or Clang), GNU Make, awk, NASM and GNU binutils. The test suite also uses a POSIX shell, grep, cmp and coreutils. The C compiler builds `zc`. Z code goes through Z's own backend, NASM and LD.
+
+```sh
+make
+./zc --version
+./zc check examples/hello.z
+./zc build examples/hello.z
+./examples/hello
+```
+
+The program prints two lines.
+
+```text
+Hello, Z!
+42
+```
+
+Try a loop and inspect both intermediate files.
+
+```sh
+./zc build examples/count.z -o build/count --emit-ir --emit-asm
+./build/count
+cat build/count.ir
+readelf -h -l -d build/count
+```
+
+`check` stops after semantic analysis. `build` writes the executable next to the input by removing its final `.z` extension. Use `-o` to choose another path. The optional flags also save `OUTPUT.ir` and `OUTPUT.asm`. Output files at those paths are replaced. The destination directory must exist. Run `./zc --help` for usage.
+
+## Command-line programs
+
+```sh
+./zc run examples/inspect.z -- -42
+printf 'one\ntwo\n' | ./zc run examples/copy.z
+./zc run examples/count-lines.z -- README.md
+./zc run examples/copy-file.z -- README.md build/readme-copy.md
+```
+
+`run` compiles a temporary executable, forwards arguments following `--` and returns the program's exit status. It uses NASM and LD just like `build`. Build with `-O0` to inspect IR without constant folding.
+
+## Development
+
+```sh
+make test
+make clean
+make
+make install DESTDIR="$PWD/build/stage" PREFIX=/usr
+```
+
+The last command stages a local copy under `build/stage/usr/bin`. The default install prefix is `/usr/local`. The runtime is embedded as assembly in the compiler. Keep NASM and LD on PATH for builds. Cleaning removes `build/` and `zc`. Executables written elsewhere remain in place.
+
+## Scope and references
+
+Imports combine source modules in one compilation with a shared namespace. Floating point and freestanding targets are future milestones. The language and ABI may change.
+
+- [Language specification and limits](docs/language.md)
+- [Calling C functions](docs/interop.md)
+- [Command-line programs and I/O](docs/cli-programs.md)
+- [Standard library](std/README.md)
+- [Pointers, arrays and structures](docs/memory.md)
+- [Compiler and runtime architecture](docs/architecture.md)
+- [Contributing and sanitizer tests](CONTRIBUTING.md)
+- [Roadmap](ROADMAP.md) and [changelog](CHANGELOG.md)
+
+Released under the [Apache License 2.0](LICENSE).
