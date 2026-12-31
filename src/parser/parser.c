@@ -16,6 +16,10 @@ static Token *need(int kind) {
   if (!take(kind)) {
     if (kind == NUM)
       error(t, 4, "expected integer literal");
+    if (kind == IN)
+      error(t, 4, "expected 'in'");
+    if (kind == RANGE)
+      error(t, 4, "expected '..'");
     if (kind == ID)
       error(t, 4, "expected identifier");
     error(t, 4, "expected '%c'", kind);
@@ -78,6 +82,8 @@ static int precedence(int op) {
   case '/':
   case '%':
     return 10;
+  case AS:
+    return 11;
   default:
     return 0;
   }
@@ -98,7 +104,7 @@ static Node *expr(int min) {
     if (op == '*')
       op = LOAD;
     left = node(op, t);
-    left->a = expr(11);
+    left->a = expr(12);
     left->depth = left->a->depth + 1;
   } else if (take(ID)) {
     left = node(ID, t);
@@ -144,9 +150,13 @@ static Node *expr(int min) {
     cur = cur->next;
     Node *bin = node(op->kind, op);
     bin->a = left;
-    bin->b = expr(precedence(op->kind) + 1);
-    bin->depth =
-        1 + (left->depth > bin->b->depth ? left->depth : bin->b->depth);
+    if (op->kind == AS)
+      bin->type = type_expr();
+    else
+      bin->b = expr(precedence(op->kind) + 1);
+    bin->depth = 1 + left->depth;
+    if (bin->b && bin->b->depth >= bin->depth)
+      bin->depth = 1 + bin->b->depth;
     if (bin->depth > 256)
       error(op, 4, "expression too deep");
     left = bin;
@@ -170,6 +180,16 @@ static Node *statement(void) {
   Node *n;
   if (take(VAR) || take(CONST))
     return decl(t->kind);
+  if (take(FOR)) {
+    n = node(FOR, need(ID));
+    n->type = annotation();
+    need(IN);
+    n->a = expr(1);
+    need(RANGE);
+    n->b = expr(1);
+    n->c = block();
+    return n;
+  }
   if (take(IF) || take(WHILE)) {
     n = node(t->kind, t);
     n->a = expr(1);

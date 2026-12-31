@@ -84,6 +84,8 @@ static bool arithmetic(int k) {
 }
 static Type writable(Node *n);
 static Type hint(Node *n) {
+  if (n->kind == AS)
+    return n->type;
   if (n->kind == CALL) {
     const Builtin *built = builtin(n->tok->text);
     Node *decl = find(n);
@@ -164,6 +166,13 @@ static Type infer(Node *n, Type want) {
       error(n->tok, 1, "expected signed integer");
     return t;
   }
+  case AS: {
+    Type from = check(n->a, UNKNOWN);
+    if ((!integer(from) && from != CHAR) ||
+        (!integer(n->type) && n->type != CHAR))
+      error(n->tok, 1, "conversion requires integer or char types");
+    return n->type;
+  }
   case '~': {
     Type t = check(n->a, want);
     if (!integer(t))
@@ -201,6 +210,11 @@ static Type check(Node *n, Type want) {
           typename_z(want), typename_z(n->type));
   return n->type;
 }
+static void allocate_slots(Node *n, int slots) {
+  function->slot += slots;
+  if (function->slot > MAX_OBJECT_SIZE / 8)
+    error(n->tok, 5, "function locals exceed 1 MiB");
+}
 static bool body(Node *block, Symbol *boundary) {
   Symbol *saved = env;
   bool returns = false;
@@ -212,9 +226,7 @@ static bool body(Node *block, Symbol *boundary) {
         check(n->a, n->type);
       bind(n, boundary);
       int slots = (type_size(n->type) + 7) / 8;
-      function->slot += slots;
-      if (function->slot > MAX_OBJECT_SIZE / 8)
-        error(n->tok, 5, "function locals exceed 1 MiB");
+      allocate_slots(n, slots);
       n->slot = function->slot;
       break;
     case SET: {
@@ -244,6 +256,21 @@ static bool body(Node *block, Symbol *boundary) {
     case BLOCK:
       returns |= body(n, env);
       break;
+    case FOR: {
+      if (!integer(n->type))
+        error(n->tok, 1, "range variable must have an integer type");
+      check(n->a, n->type);
+      check(n->b, n->type);
+      allocate_slots(n, 2);
+      n->slot = function->slot - 1;
+      Symbol *outer = env;
+      bind(n, outer);
+      ++loop_depth;
+      body(n->c, outer);
+      --loop_depth;
+      env = outer;
+      break;
+    }
     case IF:
     case WHILE: {
       check(n->a, BOOL);

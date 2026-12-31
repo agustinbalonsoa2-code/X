@@ -1,6 +1,6 @@
 # Z roadmap
 
-These milestones are tentative. Versions 0.1.0 through 0.6.1 are implemented.
+These milestones are tentative. Versions 0.1.0 through 0.6.2 are implemented.
 
 | Version | Goal |
 | --- | --- |
@@ -11,6 +11,7 @@ These milestones are tentative. Versions 0.1.0 through 0.6.1 are implemented.
 | 0.5.0 | Calls to C through statically linked objects |
 | 0.6.0 | Initial optimization and tools for command-line programs |
 | 0.6.1 | Binary file copying and block I/O |
+| 0.6.2 | Range loops, explicit numeric conversions and a text-mode command example |
 | 0.7.0 | Direct ELF object generation |
 | 0.8.0 | Freestanding and bare-metal targets |
 | 0.9.0 | Experimental Tarnix OS kernel module support |

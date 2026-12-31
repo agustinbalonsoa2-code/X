@@ -25,4 +25,6 @@ Run a Z program with `zc run source.z -- argument1 argument2`. This compiles a n
 
 [copy-file.z](../examples/copy-file.z) copies to a new destination, with errors written to stderr. If an I/O error occurs after creation, a partial destination can remain.
 
+The [hex viewer](../examples/hex.z) formats bytes as lowercase hexadecimal in rows of 16. With no argument it reads stdin. With a path it reads that file.
+
 The [text module](../std/text.z) includes byte-string equality and checked signed decimal conversion. See [inspect.z](../examples/inspect.z) for argument parsing, [copy.z](../examples/copy.z) for standard streams and [count-lines.z](../examples/count-lines.z) for read-only files.

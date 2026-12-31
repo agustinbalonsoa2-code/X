@@ -4,11 +4,15 @@ static int keyword(const char *s) {
   static const struct {
     const char *name;
     int kind;
-  } keywords[] = {{"func", FUNC},     {"var", VAR},          {"const", CONST},
-                  {"if", IF},         {"else", ELSE},        {"while", WHILE},
-                  {"return", RETURN}, {"true", TRUE},        {"false", FALSE},
-                  {"struct", STRUCT}, {"import", IMPORT},    {"extern", EXTERN},
-                  {"break", BREAK},   {"continue", CONTINUE}};
+  } keywords[] = {{"func", FUNC},     {"var", VAR},
+                  {"const", CONST},   {"if", IF},
+                  {"else", ELSE},     {"while", WHILE},
+                  {"return", RETURN}, {"true", TRUE},
+                  {"false", FALSE},   {"struct", STRUCT},
+                  {"import", IMPORT}, {"extern", EXTERN},
+                  {"break", BREAK},   {"continue", CONTINUE},
+                  {"for", FOR},       {"in", IN},
+                  {"as", AS}};
   for (size_t i = 0; i < sizeof keywords / sizeof *keywords; i++)
     if (!strcmp(s, keywords[i].name))
       return keywords[i].kind;
@@ -70,6 +74,10 @@ static Token *scan(const Source *source, size_t *cursor) {
         i++;
         break;
       }
+    if (c == '.' && s[i] == '.') {
+      t->kind = RANGE;
+      ++i;
+    }
     if (t->kind == c && !strchr("(){}[]:;.,+-*/%!=<>&|^~", c))
       error(t, 2, "unexpected character");
   }

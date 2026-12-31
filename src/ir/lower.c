@@ -83,6 +83,7 @@ static void value(Node *n, int d) {
     emit(LABEL, VOID, end, 0, 0);
     break;
   }
+  case AS:
   case '~':
   case '!':
   case NEG:
@@ -96,7 +97,7 @@ static void value(Node *n, int d) {
   }
 }
 typedef struct {
-  int start, end;
+  int next, end;
 } LoopLabels;
 static void lower_body(Node *b, int d, LoopLabels loop) {
   for (Node *n = b->a; n; n = n->next) {
@@ -123,13 +124,31 @@ static void lower_body(Node *b, int d, LoopLabels loop) {
       break;
     case BREAK:
     case CONTINUE:
-      emit(JUMP, VOID, n->kind == BREAK ? loop.end : loop.start, 0, 0);
+      emit(JUMP, VOID, n->kind == BREAK ? loop.end : loop.next, 0, 0);
       break;
     case RETURN:
       if (n->a)
         value(n->a, d);
       emit(RETURN, n->a ? n->a->type : VOID, 0, n->a ? d : 0, 0);
       break;
+    case FOR: {
+      int test = ++label, step = ++label, end = ++label;
+      int counter = n->slot, limit = counter + 1;
+      value(n->a, d);
+      emit(MOVE, n->type, counter, d, 0);
+      value(n->b, d);
+      emit(MOVE, n->type, limit, d, 0);
+      emit(LABEL, VOID, test, 0, 0);
+      emit('<', n->type, d, counter, limit);
+      emit(JZ, BOOL, end, d, 0);
+      lower_body(n->c, d, (LoopLabels){step, end});
+      emit(LABEL, VOID, step, 0, 0);
+      emit(NUM, n->type, d, 0, 0)->value = 1;
+      emit('+', n->type, counter, counter, d);
+      emit(JUMP, VOID, test, 0, 0);
+      emit(LABEL, VOID, end, 0, 0);
+      break;
+    }
     case IF:
     case WHILE: {
       int start = ++label, other = ++label, end = ++label;

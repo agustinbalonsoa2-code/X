@@ -30,7 +30,7 @@ reject() {
     grep -F '^' err >/dev/null
     passed "reject $2"
 }
-test "$("$zc" --version)" = 'Z Compiler 0.6.1
+test "$("$zc" --version)" = 'Z Compiler 0.6.2
 Target: x86_64-linux'
 "$zc" --help > help
 grep -q 'zc build' help
@@ -552,4 +552,83 @@ cmp 'binary source' actual
 passed "block I/O with stdin, stdout and invalid requests"
 reject 'func main():i32{var x:i32=0; return read_block(0,&x,1);}' 'Expected *u8, found *i32'
 reject "$(awk 'BEGIN {printf "func main():i32 { if false {} ";for(i=0;i<500;i++)printf "else if false {} ";printf "return 0;}"}')" 'nesting limit'
+cat > ranges.z <<'Z'
+func bound(calls: *i32, value: i32): i32 {
+    *calls = *calls * 10 + value;
+    return value;
+}
+func main(): i32 {
+    var calls: i32 = 0;
+    var upper: i32 = 4;
+    for i: i32 in bound(&calls, 1) .. bound(&calls, upper) {
+        upper = 1;
+        if i == 2 { continue; }
+        print(i);
+    }
+    print(calls);
+    for j: i32 in 3 .. 1 { return 42; }
+    for j: i32 in 2 .. 2 { return 43; }
+    for k: i8 in -2 .. 1 { print(k); }
+    for a: usize in 0 .. 2 {
+        for b: u8 in 254 .. 255 { print(b); break; }
+    }
+    for b: u64 in 18446744073709551614 .. 18446744073709551615 {
+        print(b);
+    }
+    return 0;
+}
+Z
+"$zc" build ranges.z
+run ranges 0 '1
+3
+14
+-2
+-1
+0
+254
+254
+18446744073709551614
+'
+cat > casts.z <<'Z'
+func main(): i32 {
+    var small: i8 = -1;
+    var large: u64 = 18446744073709551615;
+    print(small as u64);
+    print(large as i64);
+    print(255 as i8 as i32);
+    print(-1 as u8 + 0);
+    print('A' as u8 + 1);
+    print((64 + 2) as char);
+    print(large as u8 == 255);
+    return 0;
+}
+Z
+"$zc" build casts.z
+"$zc" build casts.z -O0 -o casts-unoptimized --emit-ir
+for executable in casts casts-unoptimized; do
+    run "$executable" 0 '18446744073709551615
+-1
+-1
+255
+66
+B
+true
+'
+done
+grep -q 'as i8' casts-unoptimized.ir
+reject 'func main():i32{for i:bool in false .. true {} return 0;}' 'range variable must have an integer type'
+reject 'func main():i32{for i:i32 in 0 .. 2 { i = 9; } return 0;}' 'expected a mutable variable'
+reject 'func main():i32{for i:i32 in 0 .. 2 {} return i;}' 'unknown name'
+reject 'func main():i32{for i:i32 in 0 2 {} return 0;}' "expected '..'"
+reject 'func main():i32{return "abc" as i32;}' 'conversion requires integer or char types'
+reject 'func main():i32{var v:i32=0; var p:*i32=1 as *i32; return v;}' 'conversion requires integer or char types'
+printf '\000\001\177\200\377A' | "$zc" run hex.z >actual
+printf '00 01 7f 80 ff 41\n' >expected
+cmp expected actual
+passed "hex converts piped binary bytes"
+printf '0123456789ABCDEFG' > hex-input
+"$zc" run hex.z -- hex-input >actual
+printf '%s\n' '30 31 32 33 34 35 36 37 38 39 41 42 43 44 45 46' '47' >expected
+cmp expected actual
+passed "hex formats a file across line boundaries"
 echo "$count integration checks passed"

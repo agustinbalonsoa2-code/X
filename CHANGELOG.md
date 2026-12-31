@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.2
+
+- Added typed half-open range loops with an immutable counter.
+- Added explicit integer and char conversions with fixed-width semantics.
+- Added a hexadecimal viewer for files and standard input.
+
 ## 0.6.1
 
 - Added block reads and writes, exclusive file creation and stderr output.

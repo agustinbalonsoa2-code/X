@@ -1,4 +1,4 @@
-# Z 0.6.1
+# Z 0.6.2
 
 <img src="assets/z-logo.png" alt="Official Z Programming Language logo" width="160">
 
@@ -42,6 +42,7 @@ readelf -h -l -d build/count
 ./zc run examples/inspect.z -- -42
 printf 'one\ntwo\n' | ./zc run examples/copy.z
 ./zc run examples/count-lines.z -- README.md
+printf 'Z' | ./zc run examples/hex.z
 ./zc run examples/copy-file.z -- README.md build/readme-copy.md
 ```
 

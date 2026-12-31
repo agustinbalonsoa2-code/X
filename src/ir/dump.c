@@ -6,6 +6,8 @@ static const char *opname(int op) {
     return "<<";
   case SHR:
     return ">>";
+  case AS:
+    return "as";
   case NEG:
     return "neg";
   case EQ:

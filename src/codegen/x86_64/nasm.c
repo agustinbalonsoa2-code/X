@@ -208,6 +208,7 @@ void generate(FILE *f, Inst *ir) {
           8 * x, 8 * i->y, reg);
       continue;
     }
+    case AS:
     case MOVE:
       fprintf(f, "    mov rax, [rbp-%d]\n", 8 * x);
       normalize(f, i->type);

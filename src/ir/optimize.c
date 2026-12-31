@@ -32,6 +32,9 @@ static void fold(Node *n) {
   bool binary = literal(n->b);
   uint64_t value;
   switch (n->kind) {
+  case AS:
+    value = a;
+    break;
   case NEG:
     value = 0 - a;
     break;
@@ -107,6 +110,11 @@ static void block(Node *body) {
     switch (n->kind) {
     case BLOCK:
       block(n);
+      break;
+    case FOR:
+      fold(n->a);
+      fold(n->b);
+      block(n->c);
       break;
     case IF:
     case WHILE:

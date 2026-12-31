@@ -1,4 +1,4 @@
-# Z language specification 0.6.1
+# Z language specification 0.6.2
 
 <img src="../assets/z-logo.png" alt="Official Z Programming Language logo" width="96">
 
@@ -27,7 +27,7 @@ func main(): i32 {
 
 ## Lexical rules
 
-Names match `[A-Za-z_][A-Za-z0-9_]*` and are case-sensitive. Keywords are `func var const if else while return true false struct import extern break continue`. The built-ins `print` and `exit` cannot be redeclared. Type names are interpreted in annotations. Whitespace, line comments beginning with `//` and non-nesting `/* ... */` comments separate tokens.
+Names match `[A-Za-z_][A-Za-z0-9_]*` and are case-sensitive. Keywords are `func var const if else while return true false struct import extern break continue for in as`. The built-ins `print` and `exit` cannot be redeclared. Type names are interpreted in annotations. Whitespace, line comments beginning with `//` and non-nesting `/* ... */` comments separate tokens.
 
 Decimal integers contain digits only. A minus sign is a unary operator. Double quotes enclose a byte string. Single quotes enclose one byte. Escapes include `\n`, `\r`, `\t`, `\0`, `\\`, `\"` and `\'`. Raw line feeds and raw NUL bytes are forbidden in literals. UTF-8 strings are preserved as bytes.
 
@@ -47,11 +47,12 @@ constant   = "const" name ":" type "=" expression ";" ;
 block      = "{" { statement } "}" ;
 statement  = block | constant | "var" name ":" type [ "=" expression ] ";"
            | expression "=" expression ";" | call ";" | "return" [ expression ] ";"
-           | conditional | "while" expression block
+           | conditional | "while" expression block | range_loop
            | "break" ";" | "continue" ";" ;
+range_loop  = "for" name ":" type "in" expression ".." expression block ;
 conditional = "if" expression block [ "else" ( block | conditional ) ] ;
 call       = name "(" [ expression { "," expression } ] ")" ;
-expression = primary | ( "!" | "-" | "~" | "&" | "*" ) expression | expression binary expression ;
+expression = primary | ( "!" | "-" | "~" | "&" | "*" ) expression | expression binary expression | expression "as" type ;
 primary    = number | string | character | "true" | "false" | name | call
            | "(" expression ")" | primary "[" expression "]" | primary "." name ;
 ```
@@ -80,6 +81,7 @@ Numeric literals take the required integer type from their context or a typed op
 | --- | --- |
 | Postfix indexing and field access | Array locations and structure fields |
 | Unary `-`, `!`, `~`, `&`, `*` | Negation, complement, address and dereference |
+| `as` | Explicit integer and char conversion |
 | `*`, `/`, `%` | Matching integers |
 | `+`, `-` | Matching integers |
 | `<<`, `>>` | Matching integers, shift count reduced modulo the type width |
@@ -91,11 +93,13 @@ Numeric literals take the required integer type from their context or a typed op
 | `&&` | Booleans, skip right operand if left is false |
 | `\|\|` | Booleans, skip right operand if left is true |
 
-Binary operators associate to the left. Prefix operators group from the right. Right shift sign-extends signed integers. Assignment is a statement. Arguments and operands evaluate left to right. Integer operations wrap to the declared width. Signed division truncates toward zero. Remainders have the dividend's sign. The signed minimum divided by -1 wraps to the minimum with zero remainder. Division or remainder by zero traps at runtime.
+Binary operators associate to the left. Prefix operators group from the right. Right shift sign-extends signed integers. Use `value as Type` to convert integers or `char`. A conversion preserves the low bits of the mathematical value at the destination width. A signed destination interprets those bits as a two's-complement value. For example, `255 as i8` is -1 and `-1 as u8` is 255. Integer literals inside a conversion default to i32 when no narrower expression context applies. Assignment is a statement. Arguments and operands evaluate left to right. Integer operations wrap to the declared width. Signed division truncates toward zero. Remainders have the dividend's sign. The signed minimum divided by -1 wraps to the minimum with zero remainder. Division or remainder by zero traps at runtime.
 
 ## Functions and built-ins
 
-All parameters and return types are explicit. A void function can fall through, use a bare return or return a void call. Every path through a value-returning function must return or call exit. The checker treats loops conservatively, even when the condition is always true. Inside a while loop, `break` exits the nearest loop and `continue` reevaluates its condition.
+All parameters and return types are explicit. A void function can fall through, use a bare return or return a void call. Every path through a value-returning function must return or call exit. The checker treats loops conservatively, even when the condition is always true. Inside a loop, `break` exits the nearest loop. In a `while` loop, `continue` reevaluates the condition. In a range loop it advances the counter.
+
+`for i: i32 in start .. end { ... }` evaluates both bounds once, from left to right. Both must match the declared integer type. The counter is local to the loop and read-only. It starts at the first bound and advances by one while it is below the second bound. Equal or reversed bounds produce no iterations.
 
 - `print(value)` writes a string, character, boolean or decimal integer to standard output followed by a line feed. Booleans print as true or false.
 - `exit(status)` terminates the process with an i32 status.
@@ -104,4 +108,4 @@ Both built-ins have type void. Additional runtime functions support [command-lin
 
 ## Implementation limits
 
-One entry file per invocation, up to 64 files including imports, 1 MiB per file, 4 MiB total, 4096 bytes per token and 255 bytes per identifier. The parser limits recursive nesting to 128 levels and rejects binary expression trees deeper than 256. Diagnostics stop at the first error and use one-based byte columns. Deep runtime recursion may exhaust the process stack. String comparison, indexing, concatenation, casts, floating point, and heap allocation are unavailable. See [pointers, arrays and structures](memory.md) for addressable types and their limits.
+One entry file per invocation, up to 64 files including imports, 1 MiB per file, 4 MiB total, 4096 bytes per token and 255 bytes per identifier. The parser limits recursive nesting to 128 levels and rejects binary expression trees deeper than 256. Diagnostics stop at the first error and use one-based byte columns. Deep runtime recursion may exhaust the process stack. String comparison, indexing, concatenation, pointer conversions, floating point, and heap allocation are unavailable. See [pointers, arrays and structures](memory.md) for addressable types and their limits.

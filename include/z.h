@@ -31,7 +31,11 @@ enum {
   IMPORT,
   EXTERN,
   BREAK,
-  CONTINUE
+  CONTINUE,
+  FOR,
+  IN,
+  RANGE,
+  AS
 };
 typedef struct Source {
   const char *path;
@@ -108,6 +112,7 @@ enum {
   ZERO
 };
 // Function: a=params, b=body. Branch: a=test, b=then, c=else.
+// Range loop: a=initial bound, b=exclusive limit, c=body.
 // Declaration: a=initializer. Block and call: a=first item.
 struct Node {
   int kind;
