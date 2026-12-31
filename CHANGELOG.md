@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.1
+
+- Added the x86_64-none freestanding object target.
+- Added runtime-independent string access, signed division and bounds traps for freestanding code.
+- Verified that freestanding objects link against externally supplied platform functions.
+
 ## 0.7.0
 
 - Added direct x86-64 instruction encoding and relocatable ELF64 object generation.

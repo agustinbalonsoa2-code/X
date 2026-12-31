@@ -7,6 +7,7 @@ typedef struct Symbol {
 static Symbol *env;
 static Node *function;
 static int loop_depth;
+static Target target;
 static bool named(Node *n, const char *s) { return !strcmp(n->tok->text, s); }
 static void bind(Node *n, Symbol *boundary) {
   if (named(n, "print") || named(n, "exit"))
@@ -38,6 +39,8 @@ static Type call(Node *n) {
   Node *arg = n->a;
   const Builtin *built = builtin(n->tok->text);
   if (built && !find(n)) {
+    if (target == X86_64_NONE && !freestanding_builtin(built))
+      error(n->tok, 5, "'%s' requires the Linux runtime", built->name);
     size_t count = 0;
     for (Node *p = arg; p; p = p->next)
       ++count;
@@ -294,7 +297,8 @@ static void check_foreign_type(Type type, Token *at) {
   if (type == STR || aggregate(type))
     error(at, 1, "foreign signatures require scalar C-compatible types");
 }
-void analyze(Node *program, bool require_entry) {
+void analyze(Node *program, bool require_entry, Target requested_target) {
+  target = requested_target;
   env = NULL;
   Node *entry = NULL;
   for (Node *n = program; n; n = n->next) {
@@ -318,9 +322,10 @@ void analyze(Node *program, bool require_entry) {
       check(n->a, n->type);
     }
   }
-  if ((!entry && require_entry) ||
-      (entry && (entry->kind != FUNC || entry->type != I32 || entry->a ||
-                 entry->external)))
+  if (target == X86_64_LINUX &&
+      ((!entry && require_entry) ||
+       (entry && (entry->kind != FUNC || entry->type != I32 || entry->a ||
+                  entry->external))))
     error(entry ? entry->tok : program->tok, 5, "expected func main(): i32");
   Symbol *globals = env;
   for (Node *fn = program; fn; fn = fn->next)

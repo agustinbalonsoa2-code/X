@@ -30,7 +30,7 @@ reject() {
     grep -F '^' err >/dev/null
     passed "reject $2"
 }
-test "$("$zc" --version)" = 'Z Compiler 0.7.0
+test "$("$zc" --version)" = 'Z Compiler 0.7.1
 Target: x86_64-linux'
 "$zc" --help > help
 grep -q 'zc build' help
@@ -703,4 +703,57 @@ run nasm-c-interop 0 '42
 -1
 18446744073709551615
 '
+cat > standalone.z <<'Z'
+extern func platform_bias(value: i32): i32;
+func divide(left: i64, right: i64): i64 { return left / right; }
+func remainder(left: i64, right: i64): i64 { return left % right; }
+func sample(index: i32): i32 {
+    var values: [2]i32;
+    values[1] = 38;
+    return platform_bias(values[index]);
+}
+func strings(): bool {
+    var empty: [1]str;
+    return str_len("Z\0x") == 3 && str_byte("Z\0x", 1) == 0 &&
+           str_byte("Z\0x", 2) == 120 && str_byte("Z\0x", 3) == -1 &&
+           str_len(empty[0]) == 0 && str_byte(empty[0], 0) == -1;
+}
+Z
+PATH=/nonexistent "$zc" check standalone.z --target=x86_64-none
+PATH=/nonexistent "$zc" object standalone.z --target=x86_64-none -o standalone.o
+nm -u standalone.o > symbols
+test "$(awk '{print $NF}' symbols)" = platform_bias
+passed "freestanding object has only declared platform dependency"
+cat > standalone-caller.c <<'C'
+#include <stdint.h>
+#include <stdbool.h>
+#include <signal.h>
+#include <stdlib.h>
+extern int64_t z_divide(int64_t left, int64_t right);
+extern int64_t z_remainder(int64_t left, int64_t right);
+extern int32_t z_sample(int32_t index);
+extern bool z_strings(void);
+int32_t platform_bias(int32_t n) { return n + 4; }
+static void trapped(int sig) { _Exit(sig == SIGILL ? 42 : 99); }
+int main(int argc, char **argv) {
+    (void)argv;
+    if (argc > 1) {
+        if (signal(SIGILL, trapped) == SIG_ERR) return 99;
+        return z_sample(-1);
+    }
+    return !(z_sample(1) == 42 && z_strings() &&
+             z_divide(INT64_MIN, -1) == INT64_MIN && z_remainder(INT64_MIN, -1) == 0 &&
+             z_divide(-17, 5) == -3 && z_remainder(-17, 5) == -2);
+}
+C
+"${CC:-cc}" -std=c17 -Wall -Wextra -Werror standalone-caller.c standalone.o -o standalone-caller
+run standalone-caller 0 ''
+status=0
+./standalone-caller trap || status=$?
+test "$status" = 42
+passed "freestanding bounds fault traps"
+if PATH=/nonexistent "$zc" object hello.z --target=x86_64-none -o rejected.o 2>err; then exit 1; fi
+grep -Fq "'print' requires the Linux runtime" err
+test ! -e rejected.o
+passed "freestanding rejects Linux builtins"
 echo "$count integration checks passed"

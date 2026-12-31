@@ -17,7 +17,7 @@ int main(void) {
   Node *sum = p->b->a->a;
   assert(sum->kind == '+' && sum->b->kind == '*');
   puts("parser OK");
-  analyze(p, true);
+  analyze(p, true, X86_64_LINUX);
   assert(sum->type == I32);
   puts("semantic OK");
   Inst *ir = lower(p);

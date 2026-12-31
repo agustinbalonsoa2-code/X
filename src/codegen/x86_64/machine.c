@@ -69,7 +69,28 @@ static void call(ElfObject *object, const char *name) {
 static void z_name(char name[258], const char *source) {
   snprintf(name, 258, "z_%s", source);
 }
-static void invoke(ElfObject *object, const Inst *i) {
+static void inline_string_operation(Bytes *code, const Builtin *built) {
+  // The string pointer is nullable. A non-null value starts with its length.
+  static const unsigned char length[] = {
+      0x31, 0xc0,       // xor eax, eax
+      0x48, 0x85, 0xff, // test rdi, rdi
+      0x74, 0x03,       // je past the load
+      0x48, 0x8b, 0x07, // mov rax, [rdi]
+  };
+  static const unsigned char at[] = {
+      0x48, 0xc7, 0xc0, 0xff, 0xff, 0xff, 0xff, // mov rax, -1
+      0x48, 0x85, 0xff,                         // test rdi, rdi
+      0x74, 0x0a,                               // je past comparison and load
+      0x48, 0x3b, 0x37,                         // cmp rsi, [rdi]
+      0x73, 0x05,                               // jae past the load
+      0x0f, 0xb6, 0x44, 0x37, 0x08,             // movzx eax, byte [rdi+rsi+8]
+  };
+  if (!strcmp(built->name, "str_len"))
+    bytes_append(code, length, sizeof length);
+  else
+    bytes_append(code, at, sizeof at);
+}
+static void invoke(ElfObject *object, const Inst *i, Target target) {
   Bytes *code = &object->text;
   int count = i->x, extra = count > 6 ? count - 6 : 0;
   if (extra % 2)
@@ -79,7 +100,10 @@ static void invoke(ElfObject *object, const Inst *i) {
   for (int j = 0; j < count && j < 6; ++j)
     load_slot(code, parameters[j], i->dst + j);
   if (i->op == BUILTIN_CALL) {
-    call(object, runtime_symbol(i));
+    if (target == X86_64_NONE)
+      inline_string_operation(code, builtin(i->token->text));
+    else
+      call(object, runtime_symbol(i));
   } else if (i->op == FOREIGN_CALL) {
     call(object, i->token->text);
     normalize(code, i->type);
@@ -121,6 +145,20 @@ static unsigned condition(int op, bool sign) {
   }
 }
 
+static void signed_divide(Bytes *code) {
+  // A signed minimum divided by -1 wraps with remainder zero. Handle all
+  // divisors of -1 here, then use the hardware for the other signed cases.
+  static const unsigned char divide[] = {
+      0x75, 0x07,       // jne to cqo
+      0x48, 0xf7, 0xd8, // neg rax
+      0x31, 0xd2,       // xor edx, edx
+      0xeb, 0x05,       // jmp past idiv
+      0x48, 0x99,       // cqo
+      0x48, 0xf7, 0xf9, // idiv rcx
+  };
+  group32(code, 7, RCX, -1);
+  bytes_append(code, divide, sizeof divide);
+}
 static void operation(ElfObject *object, const Inst *i) {
   Bytes *code = &object->text;
   bool sign = signed_type(i->type);
@@ -168,7 +206,7 @@ static void operation(ElfObject *object, const Inst *i) {
   case '/':
   case '%':
     if (sign)
-      call(object, "__zrt_signed_div");
+      signed_divide(code);
     else {
       rr(code, 0x31, false, RDX, RDX);
       rr(code, 0xf7, true, 6, RCX);
@@ -187,15 +225,20 @@ static void operation(ElfObject *object, const Inst *i) {
   normalize(code, i->type);
 }
 
-static void indexed_address(ElfObject *object, const Inst *i) {
+static void indexed_address(ElfObject *object, const Inst *i, Target target) {
   Bytes *code = &object->text;
   load_slot(code, RAX, i->x);
   load_slot(code, RCX, i->y);
   group32(code, 7, RCX, (int)i->value);
-  byte(code, 0x0f);
-  byte(code, 0x83); // jae
-  elf_relocate(object, elf_symbol(object, "__zrt_rt_bounds"), R_X86_64_PC32,
-               -4);
+  if (target == X86_64_NONE) {
+    static const unsigned char trap[] = {0x72, 0x02, 0x0f, 0x0b}; // jb +2; ud2
+    bytes_append(code, trap, sizeof trap);
+  } else {
+    byte(code, 0x0f);
+    byte(code, 0x83); // jae
+    elf_relocate(object, elf_symbol(object, "__zrt_rt_bounds"), R_X86_64_PC32,
+                 -4);
+  }
   rr(code, 0x69, true, RCX, RCX);
   imm32(code, type_size(i->type));
   rr(code, 0x01, true, RCX, RAX);
@@ -252,7 +295,7 @@ static void patch_branches(Bytes *code, Branch *branches,
   }
 }
 
-void generate_object(FILE *output, Inst *ir) {
+void generate_object(FILE *output, Inst *ir, Target target) {
   ElfObject object = {0};
   Bytes *code = &object.text;
   Branch *branches = NULL;
@@ -306,7 +349,7 @@ void generate_object(FILE *output, Inst *ir) {
     case CALL:
     case FOREIGN_CALL:
     case BUILTIN_CALL:
-      invoke(&object, i);
+      invoke(&object, i, target);
       if (i->type == VOID)
         continue;
       break;
@@ -318,7 +361,7 @@ void generate_object(FILE *output, Inst *ir) {
       group32(code, 0, RAX, i->y);
       break;
     case INDEX:
-      indexed_address(&object, i);
+      indexed_address(&object, i, target);
       break;
     case ZERO:
       stack_mem(code, 0x8d, true, RDI, -8 * d);

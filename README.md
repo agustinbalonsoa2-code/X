@@ -1,4 +1,4 @@
-# Z 0.7.0
+# Z 0.7.1
 
 <img src="assets/z-logo.png" alt="Official Z Programming Language logo" width="160">
 
@@ -61,7 +61,7 @@ The last command stages a local copy under `build/stage/usr/bin`. The default in
 
 ## Scope and references
 
-Imports combine source modules in one compilation with a shared namespace. Floating point and freestanding targets are future milestones. The language and ABI may change.
+Imports combine source modules in one compilation with a shared namespace. A freestanding target emits objects for custom startup code. Floating point and a bootable example are future milestones. The language and ABI may change.
 
 - [Language specification and limits](docs/language.md)
 - [Calling C functions](docs/interop.md)

@@ -18,4 +18,10 @@ Without `-o`, the compiler writes a sibling object with a `.o` extension. A sour
 
 `zc build` and `zc run` use direct object generation and GNU LD. The runtime object is preassembled with NASM when building `zc` and embedded in the compiler. `zc runtime` writes a copy of that object. Use `zc build FILE.z --backend=nasm` to select the assembly route. The `--emit-asm` option saves the NASM representation regardless of which backend built the executable.
 
-The current writer targets little-endian Linux x86-64. Debug information, position-independent executable linking and freestanding runtime support remain outside this release.
+The compiler runs on little-endian Linux x86-64. Debug information and position-independent executable linking remain outside this release.
+
+## Freestanding objects
+
+Run `zc object FILE.z --target=x86_64-none` to compile without Linux runtime dependencies. Use the same target with `zc check` to validate a source file without generating code. A freestanding object has no implicit entry point. Supply startup code, a linker layout and implementations for any functions declared with `extern func`.
+
+`str_len` and `str_byte` work on both targets. The remaining built-ins require the Linux runtime. On the freestanding target, out-of-bounds array access traps with the x86-64 `ud2` instruction. The platform is responsible for handling faults. Generated code uses the System V AMD64 integer calling convention.

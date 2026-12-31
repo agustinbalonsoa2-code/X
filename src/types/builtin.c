@@ -1,5 +1,9 @@
 #include "z.h"
 
+bool freestanding_builtin(const Builtin *built) {
+  return !strcmp(built->name, "str_len") || !strcmp(built->name, "str_byte");
+}
+
 const Builtin *builtin(const char *name) {
   static const Builtin functions[] = {
       {"print", NULL, VOID, 1, {UNKNOWN}},

@@ -1,6 +1,6 @@
 # Z roadmap
 
-These milestones are tentative. Versions 0.1.0 through 0.7.0 are implemented.
+These milestones are tentative. Versions 0.1.0 through 0.7.1 are implemented.
 
 | Version | Goal |
 | --- | --- |
@@ -13,6 +13,7 @@ These milestones are tentative. Versions 0.1.0 through 0.7.0 are implemented.
 | 0.6.1 | Binary file copying and block I/O |
 | 0.6.2 | Range loops, explicit numeric conversions and a text-mode command example |
 | 0.7.0 | Direct ELF object generation |
+| 0.7.1 | Freestanding object generation |
 | 0.8.0 | Freestanding and bare-metal targets |
 | 0.9.0 | Experimental Tarnix OS kernel module support |
 | 1.0.0 | First stable release |

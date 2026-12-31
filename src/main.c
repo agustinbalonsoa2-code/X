@@ -5,10 +5,11 @@
 #include <unistd.h>
 static const char usage[] =
     "Usage: zc --help | --version\n"
-    "       zc check FILE.z\n"
+    "       zc check FILE.z [--target=x86_64-none]\n"
     "       zc run FILE.z [-- ARG ...]\n"
     "       zc build FILE.z [-o OUTPUT] [--emit-asm] [--emit-ir] [-O0]\n"
-    "       zc object FILE.z [-o OUTPUT.o] [--emit-ir] [-O0]\n"
+    "       zc object FILE.z [-o OUTPUT.o] [--emit-ir] [-O0] "
+    "[--target=x86_64-none]\n"
     "       zc runtime -o OUTPUT.o\n"
     "       Build with --backend=nasm to select the assembly backend.\n"
     "       Link C objects with repeatable --link-object FILE.o options.\n"
@@ -78,7 +79,7 @@ static char *temporary(const char *base, int index) {
     fail(name);
   return name;
 }
-static void write_file(const char *path, Inst *ir, int kind) {
+static void write_file(const char *path, Inst *ir, int kind, Target target) {
   FILE *f = fopen(path, "wb");
   if (!f)
     fail(path);
@@ -87,7 +88,7 @@ static void write_file(const char *path, Inst *ir, int kind) {
     generate(f, ir);
     break;
   case OBJECT_FILE:
-    generate_object(f, ir);
+    generate_object(f, ir, target);
     break;
   case IR_FILE:
     dump_ir(f, ir);
@@ -125,7 +126,7 @@ static void protect_inputs(const char *output, char **objects, size_t count) {
 int main(int argc, char **argv) {
   char **objects = NULL;
   if (argc == 2 && !strcmp(argv[1], "--version")) {
-    puts("Z Compiler 0.7.0\nTarget: x86_64-linux");
+    puts("Z Compiler 0.7.1\nTarget: x86_64-linux");
     return 0;
   }
   if (argc == 2 && !strcmp(argv[1], "--help")) {
@@ -136,7 +137,8 @@ int main(int argc, char **argv) {
     if (!*argv[3] || argv[3][strlen(argv[3]) - 1] == '/')
       goto invalid;
     atexit(cleanup);
-    write_file(temporary(argv[3], RUNTIME_FILE), NULL, RUNTIME_FILE);
+    write_file(temporary(argv[3], RUNTIME_FILE), NULL, RUNTIME_FILE,
+               X86_64_LINUX);
     publish(RUNTIME_FILE, argv[3]);
     return 0;
   }
@@ -146,9 +148,8 @@ int main(int argc, char **argv) {
   bool execute = !strcmp(argv[1], "run");
   bool object_only = !strcmp(argv[1], "object");
   bool assembly = false, ir_dump = false, nasm = false;
-  if (check     ? argc != 3
-      : execute ? argc > 3 && strcmp(argv[3], "--")
-                : !object_only && strcmp(argv[1], "build"))
+  if (execute ? argc > 3 && strcmp(argv[3], "--")
+              : !check && !object_only && strcmp(argv[1], "build"))
     goto invalid;
   char *src = argv[2], *out = NULL;
   size_t len = strlen(src);
@@ -158,8 +159,20 @@ int main(int argc, char **argv) {
   if (!objects)
     fail("calloc");
   size_t object_count = 0;
-  bool optimized = true;
+  bool optimized = true, target_set = false;
+  Target target = X86_64_LINUX;
   for (int j = 3; !execute && j < argc; j++) {
+    if ((check || object_only) && !target_set &&
+        !strncmp(argv[j], "--target=", 9)) {
+      if (!strcmp(argv[j] + 9, "x86_64-none"))
+        target = X86_64_NONE;
+      else if (strcmp(argv[j] + 9, "x86_64-linux"))
+        goto invalid;
+      target_set = true;
+      continue;
+    }
+    if (check)
+      goto invalid;
     if (!strcmp(argv[j], "-O0"))
       optimized = false;
     else if (!object_only && !strcmp(argv[j], "--backend=nasm"))
@@ -181,7 +194,7 @@ int main(int argc, char **argv) {
       goto invalid;
   }
   Node *p = load_program(src);
-  analyze(p, !object_only);
+  analyze(p, !object_only, target);
   if (check) {
     free(objects);
     return 0;
@@ -228,11 +241,11 @@ int main(int argc, char **argv) {
   }
   char *obj = temporary(path, OBJECT_FILE);
   if (assembly || nasm)
-    write_file(temporary(path, ASM_FILE), ir, ASM_FILE);
+    write_file(temporary(path, ASM_FILE), ir, ASM_FILE, target);
   if (nasm)
     run_tool((char *[]){"nasm", "-f", "elf64", "-o", obj, tmp[ASM_FILE], NULL});
   else
-    write_file(obj, ir, OBJECT_FILE);
+    write_file(obj, ir, OBJECT_FILE, target);
 
   char *exe = NULL;
   if (!object_only) {
@@ -240,7 +253,7 @@ int main(int argc, char **argv) {
     char *rt = NULL;
     if (!nasm) {
       rt = temporary(path, RUNTIME_FILE);
-      write_file(rt, NULL, RUNTIME_FILE);
+      write_file(rt, NULL, RUNTIME_FILE, target);
     }
     const char *fixed[] = {"ld",          "-m", "elf_x86_64", "-z",
                            "noexecstack", "-o", exe,          obj};
@@ -284,7 +297,7 @@ int main(int argc, char **argv) {
   }
   if (ir_dump) {
     char *dest = suffix(path, ".ir");
-    write_file(temporary(path, IR_FILE), ir, IR_FILE);
+    write_file(temporary(path, IR_FILE), ir, IR_FILE, target);
     publish(IR_FILE, dest);
     free(dest);
   }
