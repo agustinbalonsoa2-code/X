@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0
+
+- Declared the documented language and Linux x86-64 toolchain stable for 1.x, with a written compatibility policy.
+- Hardened compiler output validation and tested cleanup after failed builds.
+- Added a Linux release archive, automated archive checks, malformed-input tests and continuous integration.
+- Verified the bare-metal console and the experimental Tarnix module against the release compiler.
+
 ## 0.9.0
 
 - Added the experimental x86_64-tarnix target for linked-in kernel modules.

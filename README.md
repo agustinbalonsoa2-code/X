@@ -1,10 +1,10 @@
-# Z 0.9.0
+# Z 1.0.0
 
 <img src="assets/z-logo.png" alt="Official Z Programming Language logo" width="160">
 
-Z is an open-source, statically typed systems programming language. Its first compiler, `zc`, translates Z source files into a native x86-64 Linux ELF executable. Generated programs use Linux system calls and require no libc, virtual machine or garbage collector.
+Z is an open-source, statically typed systems programming language. Its compiler, `zc`, translates Z source files into native x86-64 Linux ELF executables. Generated programs use Linux system calls and require no libc, virtual machine or garbage collector.
 
-Z is independent of C^ and Tarnix Linux. Support for the independent Tarnix OS kernel is a future goal.
+Z is independent of C^ and Tarnix Linux. Linked-in modules for the independent Tarnix OS kernel are available as an experimental target.
 
 ## Build and run
 
@@ -35,6 +35,16 @@ readelf -h -l -d build/count
 ```
 
 `check` stops after semantic analysis. `build` writes the executable next to the input by removing its final `.z` extension. Use `-o` to choose another path. The optional flags also save `OUTPUT.ir` and a NASM listing at `OUTPUT.asm`. Use `--backend=nasm` to assemble that listing during the build. Output files at those paths are replaced. The destination directory must exist. Run `./zc --help` for usage.
+
+## Release archive
+
+The Linux x86-64 archive contains `bin/zc`, sources for the examples and standard library, documentation and the license. Extract it into a directory you own. Use `bin/zc` from that directory with GNU LD on PATH.
+
+```sh
+tar -xzf z-1.0.0-x86_64-linux.tar.gz
+cd z-1.0.0-x86_64-linux
+bin/zc run examples/hello.z
+```
 
 ## Command-line programs
 
@@ -81,6 +91,7 @@ The last command stages a local copy under `build/stage/usr/bin`. The default in
 
 Imports combine source modules in one compilation with a shared namespace. The freestanding target emits objects for custom startup code. The bootable example runs a text console over serial in QEMU. Floating point remains a future milestone. The language and ABI may change.
 
+- [Compatibility policy for 1.x](docs/compatibility.md)
 - [Language specification and limits](docs/language.md)
 - [Calling C functions](docs/interop.md)
 - [Command-line programs and I/O](docs/cli-programs.md)

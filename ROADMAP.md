@@ -1,6 +1,6 @@
 # Z roadmap
 
-These milestones are tentative. Versions 0.1.0 through 0.9.0 are implemented.
+The first stable compiler release is Z 1.0.0. Future milestones remain tentative.
 
 | Version | Goal |
 | --- | --- |
@@ -16,7 +16,7 @@ These milestones are tentative. Versions 0.1.0 through 0.9.0 are implemented.
 | 0.7.1 | Freestanding object generation |
 | 0.8.0 | Freestanding and bare-metal targets |
 | 0.9.0 | Experimental linked-in Tarnix OS kernel modules |
-| 1.0.0 | First stable release |
+| 1.0.0 | Stable language and Linux x86-64 toolchain |
 
 ## Text-mode operating system goal
 

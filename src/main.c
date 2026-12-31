@@ -1,3 +1,4 @@
+#include "version.h"
 #include "z.h"
 #include <errno.h>
 #include <sys/stat.h>
@@ -111,7 +112,19 @@ static void publish(int index, const char *path) {
   free(tmp[index]);
   tmp[index] = NULL;
 }
+static void check_destination(const char *path) {
+  struct stat entry;
+  if (lstat(path, &entry) == 0) {
+    if (!S_ISREG(entry.st_mode) && !S_ISLNK(entry.st_mode)) {
+      fprintf(stderr, "zc: expected a regular output file at '%s'\n", path);
+      exit(1);
+    }
+  } else if (errno != ENOENT) {
+    fail(path);
+  }
+}
 static void protect_inputs(const char *output, char **objects, size_t count) {
+  check_destination(output);
   protect_sources(output);
   struct stat target;
   if (stat(output, &target))
@@ -140,7 +153,7 @@ static bool valid_module_name(const char *name) {
 int main(int argc, char **argv) {
   char **objects = NULL;
   if (argc == 2 && !strcmp(argv[1], "--version")) {
-    puts("Z Compiler 0.9.0\nTarget: x86_64-linux");
+    puts("Z Compiler " Z_VERSION "\nTarget: x86_64-linux");
     return 0;
   }
   if (argc == 2 && !strcmp(argv[1], "--help")) {
@@ -150,6 +163,7 @@ int main(int argc, char **argv) {
   if (argc == 4 && !strcmp(argv[1], "runtime") && !strcmp(argv[2], "-o")) {
     if (!*argv[3] || argv[3][strlen(argv[3]) - 1] == '/')
       goto invalid;
+    check_destination(argv[3]);
     atexit(cleanup);
     write_file(temporary(argv[3], RUNTIME_FILE), NULL, RUNTIME_FILE,
                X86_64_LINUX, NULL);
@@ -321,6 +335,8 @@ int main(int argc, char **argv) {
     free(path);
     return status;
   }
+  if (ir_dump)
+    write_file(temporary(path, IR_FILE), ir, IR_FILE, target, NULL);
   if (assembly) {
     char *dest = suffix(path, ".asm");
     publish(ASM_FILE, dest);
@@ -328,7 +344,6 @@ int main(int argc, char **argv) {
   }
   if (ir_dump) {
     char *dest = suffix(path, ".ir");
-    write_file(temporary(path, IR_FILE), ir, IR_FILE, target, NULL);
     publish(IR_FILE, dest);
     free(dest);
   }

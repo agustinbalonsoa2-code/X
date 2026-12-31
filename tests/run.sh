@@ -30,7 +30,7 @@ reject() {
     grep -F '^' err >/dev/null
     passed "reject $2"
 }
-test "$("$zc" --version)" = 'Z Compiler 0.9.0
+test "$("$zc" --version)" = 'Z Compiler 1.0.0
 Target: x86_64-linux'
 "$zc" --help > help
 grep -q 'zc build' help
@@ -818,4 +818,35 @@ for source in 'func main(): i32 { return 0; }' 'func module_init(): i32 { return
     grep -Fq 'expected func module_init(): bool for Tarnix ABI 1' err
 done
 passed "Tarnix rejects missing, external and mistyped initializers"
+# Discover unusable destinations before publishing any of the requested files.
+mkdir blocked-output blocked-sidecar.asm
+printf 'old assembly\n' > blocked-output.asm
+cp blocked-output.asm preserved-asm
+if "$zc" build hello.z -o blocked-output --emit-asm 2>err; then exit 1; fi
+cmp blocked-output.asm preserved-asm
+grep -Fq 'expected a regular output file' err
+printf 'previous executable\n' > blocked-sidecar
+cp blocked-sidecar preserved-executable
+if "$zc" build hello.z -o blocked-sidecar --emit-asm 2>err; then exit 1; fi
+cmp blocked-sidecar preserved-executable
+grep -Fq 'expected a regular output file' err
+mkfifo blocked-fifo
+if "$zc" runtime -o blocked-fifo 2>err; then exit 1; fi
+test -p blocked-fifo
+grep -Fq 'expected a regular output file' err
+passed "unusable destinations preserve all existing outputs"
+mkdir empty-path
+printf 'old executable\n' > failed-link
+printf 'old IR\n' > failed-link.ir
+cp failed-link preserved-executable
+cp failed-link.ir preserved-ir
+status=0
+PATH="$PWD/empty-path" "$zc" build hello.z -o failed-link --emit-asm --emit-ir 2>err || status=$?
+test "$status" = 1
+cmp failed-link preserved-executable
+cmp failed-link.ir preserved-ir
+test ! -e failed-link.asm
+test "$(find . -maxdepth 1 -name 'failed-link.*' -print)" = './failed-link.ir'
+grep -Fq 'ld failed' err
+passed "failed linker preserves outputs and removes temporary files"
 echo "$count integration checks passed"

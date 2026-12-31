@@ -2,8 +2,9 @@ CC ?= cc
 CFLAGS ?= -O2 -g
 FLAGS = -std=c17 -D_XOPEN_SOURCE=700 -Iinclude -Ibuild -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Werror
 PREFIX ?= /usr/local
+VERSION := $(shell awk '/^#define Z_VERSION / {gsub(/"/, "", $$3); print $$3}' include/version.h)
 CORE = $(wildcard src/*/*.c src/*/*/*.c)
-zc: src/main.c $(CORE) include/z.h src/codegen/x86_64/native.h build/runtime.h build/runtime-object.h
+zc: src/main.c $(CORE) include/z.h include/version.h src/codegen/x86_64/native.h build/runtime.h build/runtime-object.h
 	$(CC) $(FLAGS) $(CFLAGS) src/main.c $(CORE) $(LDFLAGS) -o $@
 build/runtime.h: runtime/linux-x86_64/runtime.asm Makefile
 	mkdir -p build
@@ -56,3 +57,13 @@ tarnix-test: tarnix-module
 	@test -n "$(TARNIX_SRC)" || { echo 'Set TARNIX_SRC to a Tarnix OS source directory.' >&2; exit 1; }
 	python3 tests/tarnix.py --source "$(TARNIX_SRC)" --module build/zhello.o --qemu "$(QEMU)" --log build/tarnix-build.log
 .PHONY: tarnix-module tarnix-test
+
+RELEASE_ARCHIVE = build/z-$(VERSION)-x86_64-linux.tar.gz
+dist: zc
+	sh scripts/package.sh "$(VERSION)" "$(RELEASE_ARCHIVE)"
+	cd build && sha256sum "$(notdir $(RELEASE_ARCHIVE))" > "$(notdir $(RELEASE_ARCHIVE)).sha256"
+dist-test: dist
+	sh tests/package.sh "$(RELEASE_ARCHIVE)" "$(VERSION)"
+robustness-test: zc
+	python3 tests/robustness.py ./zc
+.PHONY: dist dist-test robustness-test

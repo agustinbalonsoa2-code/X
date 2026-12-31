@@ -1,0 +1,30 @@
+name: Verify Z
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  linux-and-boot:
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    timeout-minutes: 15
+    steps:
+      - name: Install build and test tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends build-essential clang ca-certificates git nasm python3 qemu-system-x86 seabios
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Linux integration, input handling and archive
+        run: make test robustness-test dist-test
+      - name: Run the bare-metal console in QEMU
+        run: make boot-test
+      - name: AddressSanitizer and UndefinedBehaviorSanitizer
+        env:
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          sh scripts/sanitize.sh
+          make robustness-test

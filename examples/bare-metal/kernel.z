@@ -68,7 +68,7 @@ func kernel_main(): void {
         } else if matches(&line, length, "help") {
             console_write("help  version  echo TEXT  clear  halt\r\n");
         } else if matches(&line, length, "version") {
-            console_write("Z 0.9.0 (x86_64-none)\r\n");
+            console_write("Z 1.0.0 (x86_64-none)\r\n");
         } else if matches(&line, length, "clear") {
             console_write("\r\n");
             serial_write(27);

@@ -1,4 +1,4 @@
-# Z language specification 0.9.0
+# Z language specification 1.0.0
 
 <img src="../assets/z-logo.png" alt="Official Z Programming Language logo" width="96">
 
